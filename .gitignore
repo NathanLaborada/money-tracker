@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-mobile
+
+# Personal financial data — never commit
+Export folder/
+*backup*.json
+
+# App signing key — never commit (see docs/ANDROID.md)
+signing/
+*.keystore
+*.jks
+
+# Local Claude Code settings
+.claude/settings.local.json

@@ -1,0 +1,61 @@
+// Phone storage. Data lives in Android SharedPreferences (via @capacitor/preferences), which the OS
+// does not clear like WebView localStorage. Same JSON shape and validation as the laptop app, so
+// backups move freely between the two.
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Preferences } from '@capacitor/preferences';
+import { Share } from '@capacitor/share';
+import type { AppData } from '../src/types';
+import { todayISO } from '../src/utils/dateUtils';
+import { emptyData, exportBackup, validateData } from '../src/utils/storage';
+
+const KEY = 'money-tracker-data-v1';
+
+export async function loadData(): Promise<{ data: AppData; warning: string | null }> {
+  let raw: string | null;
+  try {
+    raw = (await Preferences.get({ key: KEY })).value;
+  } catch {
+    return { data: emptyData(), warning: 'Phone storage is unavailable, so changes will not be saved.' };
+  }
+  if (raw === null) return { data: emptyData(), warning: null };
+
+  let result = null;
+  try {
+    result = validateData(JSON.parse(raw));
+  } catch {
+    // Invalid JSON, handled below.
+  }
+  if (!result || result.skipped > 0) {
+    // Keep the original so nothing is silently lost.
+    await Preferences.set({ key: `${KEY}-unreadable-${Date.now()}`, value: raw }).catch(() => {});
+    return result
+      ? { data: result.data, warning: `${result.skipped} damaged record(s) were skipped. A copy of the original was kept.` }
+      : { data: emptyData(), warning: 'Saved data could not be read, so the app started empty. A copy was kept.' };
+  }
+  return { data: result.data, warning: null };
+}
+
+export async function saveData(data: AppData): Promise<boolean> {
+  try {
+    await Preferences.set({ key: KEY, value: JSON.stringify(data) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Phone: writes the backup to the app cache and opens the share sheet (Drive, Files, Gmail…). Browser: downloads it. */
+export async function shareBackup(data: AppData): Promise<void> {
+  const name = `money-tracker-backup-${todayISO()}.json`;
+  const json = exportBackup(data);
+  if (!Capacitor.isNativePlatform()) {
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    a.click();
+    URL.revokeObjectURL(url);
+    return;
+  }
+  const { uri } = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
+  await Share.share({ title: 'Money Tracker backup', files: [uri] });
+}

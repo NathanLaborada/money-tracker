@@ -1,0 +1,104 @@
+# Money Tracker
+
+A personal allowance and spending tracker. It comes as an **Android app** (allowance and spending only) and a **laptop web app** (which also has investments and subscriptions). All data stays on your own device: no accounts, no cloud, no network requests.
+
+<p>
+  <img src="docs/phone-home.jpg" alt="Phone app home screen: remaining allowance this week, spending by category, recent activity" width="280">
+  <img src="docs/phone-add-expense.jpg" alt="Phone app add-expense sheet" width="280">
+</p>
+
+## Why
+
+I wanted to see how much of my weekly allowance is left without handing my spending to a finance app's servers. The laptop version came first. The phone app keeps only the parts I use every day (log allowance, log spending, see what's left this week) and gives them a darker, more editorial look inspired by [melon.studio](https://melon.studio/).
+
+## Features
+
+**Phone app (Android APK)**
+- Home screen: money left this week (Monday–Sunday), spent this week and this month, spending by category, recent activity
+- Add, edit and delete expenses (Transport, Food, Personal Stuff) and allowance entries
+- Spending list filtered by week, month or all time, and by category
+- Saved on the phone. **Backup** exports a JSON file through the Android share sheet (Drive, Files, email…) and imports one back
+- Works offline: fonts and everything else are bundled into the APK
+
+**Laptop app (browser, `localhost` only)**
+- Everything above, plus investments (with a pie chart) and subscriptions with due dates
+- The backup files are the same format in both apps, so you can move data between phone and laptop
+
+## Install the phone app
+
+1. Open the [**Releases**](../../releases/latest) page on your Android phone and download **MoneyTracker.apk**.
+2. Open the file. If Android asks, allow your browser or file manager to **install unknown apps**.
+3. Tap **Install**, then open **Money Tracker**.
+
+Updates install over the old version and keep your data, because every release is signed with the same key.
+
+> **Your data lives only on that phone.** Uninstalling the app or clearing its storage deletes it. Use **backup ↗ → Export backup** now and then and keep the file somewhere safe.
+
+## Run the laptop app (Windows)
+
+Prerequisite: [Node.js LTS](https://nodejs.org). In PowerShell, inside this folder:
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+Then open **http://localhost:5173**. Stop it with **Ctrl + C**. Your records stay in the browser after you stop it.
+
+### Things to know about the laptop app's storage
+
+- Data is saved **per browser and per address**. Always use the same browser and exactly **http://localhost:5173** (`127.0.0.1:5173` has separate data).
+- If port 5173 is busy, `npm run dev` stops instead of switching ports, because a different port would show empty data.
+- **Clearing browser history, cookies or site data deletes your records.** Private windows don't keep data. Export a backup regularly.
+- If saved data is damaged, the app skips the bad records, shows a warning, and keeps a copy of the original instead of deleting it.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Laptop app at http://localhost:5173 |
+| `npm run dev:mobile` | Phone app in the browser at http://localhost:5174 (use the browser's phone view) |
+| `npm test` | Unit tests for the date, money, totals and backup-validation logic |
+| `npm run build` | Type-check and build the laptop app into `dist/` |
+| `npm run build:mobile` | Type-check and build the phone app into `dist-mobile/` |
+| `npm run android:sync` | Build the phone app and copy it into the `android/` project |
+
+The APK itself is built by GitHub Actions. See [docs/ANDROID.md](docs/ANDROID.md) for how releases and app signing work.
+
+## How it works
+
+Both apps share the same tested core in `src/utils/`:
+
+- **Money** is stored as whole centavos (₱12.50 → `1250`), so totals never have floating-point rounding errors.
+- **Dates** are local `YYYY-MM-DD` strings. Weeks run Monday to Sunday.
+- **Remaining this week** = allowance dated this week − expenses dated this week. Unused allowance does not carry over, and investments are never subtracted.
+- **Loading and importing** validate every record and skip broken or duplicate ones instead of crashing.
+
+The phone app (`mobile/`) is the same React code wrapped by [Capacitor](https://capacitorjs.com/) into a native Android app. It reuses the laptop app's forms, validation and backup logic, and swaps browser localStorage for Android SharedPreferences (`@capacitor/preferences`), which the system doesn't clear the way it can clear WebView storage.
+
+```
+src/                 Laptop app + shared core
+  utils/             currency, dates, calculations, storage/validation (+ tests)
+  components/        Forms, tables, modal, toast, backup (forms/modal/backup reused by the phone app)
+  pages/             Dashboard, Expenses, Investments, Subscriptions
+mobile/              Phone app: App.tsx (screens), store.ts (phone storage + share), mobile.css (look)
+android/             Native Android project generated by Capacitor (signing + icon customised)
+.github/workflows/   android.yml builds the signed APK and publishes Releases
+```
+
+## Tech stack
+
+React 18, TypeScript, Vite, Vitest, Recharts (laptop), Capacitor 8 (Android), Geist and UnifrakturMaguntia fonts (bundled via Fontsource).
+
+## Known limitations
+
+- Android only. There's no iOS build.
+- The phone app has no investments or subscriptions screens. Records imported from a laptop backup are kept and exported again, just not shown.
+- No sync between devices. Move data with Export and Import backup.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

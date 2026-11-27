@@ -1,5 +1,5 @@
 import type { AppData, Category, Cycle, Expense, Investment, Subscription } from '../types';
-import { addDays, addMonthsClamped, monthRange, weekRange, type DateRange } from './dateUtils';
+import { addDays, addMonthsClamped, monthRange, parseISODate, weekRange, type DateRange } from './dateUtils';
 
 /** Open-ended range: an empty/missing `from` or `to` means no limit on that side. */
 export type RangeFilter = Partial<DateRange>;
@@ -54,6 +54,20 @@ export function dashboardSummary(data: AppData, today: string): DashboardSummary
     // Investments are tracked separately and never reduce the allowance.
     totalInvested: sumAmounts(data.investments),
   };
+}
+
+/** Days left in the Monday–Sunday week (today included) and how much can be spent per day, rounded down. */
+export function dailyPace(remaining: number, today: string): { daysLeft: number; perDay: number } {
+  const daysLeft = 7 - ((parseISODate(today).getDay() + 6) % 7);
+  return { daysLeft, perDay: remaining > 0 ? Math.floor(remaining / daysLeft) : 0 };
+}
+
+/** Spending per day for the 7 days starting at `weekStart` (Monday first). */
+export function dailyTotals(expenses: Expense[], weekStart: string): number[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(weekStart, i);
+    return totalInRange(expenses, { from: day, to: day });
+  });
 }
 
 export interface InvestmentSlice {

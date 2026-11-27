@@ -141,7 +141,7 @@ export default function Dashboard({ data, today, actions }: PageProps) {
       )}
       {expenseModal && (
         <Modal title="Add Expense" onClose={() => setExpenseModal(false)}>
-          <ExpenseForm today={today} onSave={saveExpense} onCancel={() => setExpenseModal(false)} />
+          <ExpenseForm today={today} categories={data.categories} onSave={saveExpense} onCancel={() => setExpenseModal(false)} />
         </Modal>
       )}
     </>

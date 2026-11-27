@@ -13,12 +13,14 @@ I wanted to see how much of my weekly allowance is left without handing my spend
 
 ## Features
 
-**Phone app (Android APK)**
-- Home screen: money left this week (Monday–Sunday), spent this week and this month, spending by category, recent activity
-- Add, edit and delete expenses (Transport, Food, Personal Stuff) and allowance entries
-- Spending list filtered by week, month or all time, and by category
-- Saved on the phone. **Backup** exports a JSON file through the Android share sheet (Drive, Files, email…) and imports one back
-- Works offline: fonts and everything else are bundled into the APK
+**Phone app (Android APK), "monii"**
+- Home screen: money left this week (Monday–Sunday) and how much that is per day for the days left, spent this week and this month, a day-by-day chart against last week, spending by category, recent activity
+- Quick logging: tap a category chip, **Save & add another** for several expenses in a row, and one tap to **repeat last allowance**
+- Deletes happen right away with an **Undo** button instead of an "Are you sure?" dialog
+- Your own categories (Settings → categories). Categories still in use can't be removed
+- Spending list with search, filtered by week, month or all time, and by category
+- Saved on the phone. **Settings → Export backup** sends a JSON file through the Android share sheet (Drive, Files, email…). Import brings one back
+- Works offline: fonts and everything else are bundled into the APK. Light vibration on save and delete
 
 **Laptop app (browser, `localhost` only)**
 - Everything above, plus investments (with a pie chart) and subscriptions with due dates
@@ -32,7 +34,7 @@ I wanted to see how much of my weekly allowance is left without handing my spend
 
 Updates install over the old version and keep your data, because every release is signed with the same key.
 
-> **Your data lives only on that phone.** Uninstalling the app or clearing its storage deletes it. Use **backup ↗ → Export backup** now and then and keep the file somewhere safe.
+> **Your data lives only on that phone.** Uninstalling the app or clearing its storage deletes it. Use **settings ↗ → Export backup** now and then and keep the file somewhere safe.
 
 ## Run the laptop app (Windows)
 
@@ -97,6 +99,7 @@ React 18, TypeScript, Vite, Vitest, Recharts (laptop), Capacitor 8 (Android), Ge
 
 - Android only. There's no iOS build.
 - The phone app has no investments or subscriptions screens. Records imported from a laptop backup are kept and exported again, just not shown.
+- Categories can only be added or removed on the phone. The laptop app shows custom categories that arrive through a backup, but has no screen to manage them.
 - No sync between devices. Move data with Export and Import backup.
 
 ## License

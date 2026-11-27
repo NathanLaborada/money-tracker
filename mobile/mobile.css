@@ -1,5 +1,43 @@
 /* Phone UI. Look inspired by melon.studio: near-black warm background, red→pink gradients,
    giant blackletter display word, light tight sans for numbers, small mono labels, film grain. */
+
+/* Fonts bundled into the APK (works offline). Latin + Latin Extended only (₱ is U+20B1, in Extended), woff2 only:
+   every Android WebView supports it, so the Cyrillic/Vietnamese/woff copies Fontsource ships aren't needed. */
+@font-face {
+  font-family: 'Geist Variable'; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url(../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Geist Variable'; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url(../node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Geist Mono'; font-style: normal; font-display: swap; font-weight: 400;
+  src: url(../node_modules/@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Geist Mono'; font-style: normal; font-display: swap; font-weight: 400;
+  src: url(../node_modules/@fontsource/geist-mono/files/geist-mono-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Geist Mono'; font-style: normal; font-display: swap; font-weight: 500;
+  src: url(../node_modules/@fontsource/geist-mono/files/geist-mono-latin-500-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Geist Mono'; font-style: normal; font-display: swap; font-weight: 500;
+  src: url(../node_modules/@fontsource/geist-mono/files/geist-mono-latin-ext-500-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'UnifrakturMaguntia'; font-style: normal; font-display: block; font-weight: 400;
+  src: url(../node_modules/@fontsource/unifrakturmaguntia/files/unifrakturmaguntia-latin-400-normal.woff2) format('woff2');
+}
+
 :root {
   --black: #0f0000;
   --sheet: #1a0605;
@@ -190,3 +228,47 @@ dialog.modal form { display: grid; gap: 14px; }
 @keyframes sheet { from { transform: translateY(100%); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-12px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---- v1.1: quick entry, pace, week chart, search, settings, undo ---- */
+.chips-field { border: 0; padding: 0; margin: 0; min-width: 0; }
+.chips-field legend { padding: 0; margin-bottom: 8px; font-family: var(--mono); font-size: 0.72rem; font-weight: 500; text-transform: lowercase; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip span { display: inline-block; padding: 10px 16px; border-radius: 99px; border: 1px solid var(--rule); font-size: 0.95rem; transition: background 0.15s, color 0.15s; }
+.chip input:checked + span { background: var(--ink); color: var(--black); border-color: var(--ink); }
+.chip input:focus-visible + span { outline: 2px solid var(--pink); outline-offset: 2px; }
+
+.hero-pace { font-size: 1rem; letter-spacing: -0.01em; color: #fff; }
+.hero-btn {
+  align-self: flex-start; margin-top: 8px; border: 0; border-radius: 99px; padding: 11px 18px; font-size: 0.95rem;
+  background: var(--ink); color: var(--black);
+}
+
+.week-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 132px; }
+.day { display: grid; grid-template-rows: 1fr auto; gap: 6px; justify-items: center; }
+.day .mono { font-size: 0.68rem; }
+.day.today .mono { color: var(--ink); }
+.pair { display: flex; align-items: flex-end; gap: 3px; height: 100%; width: 100%; justify-content: center; }
+.b { width: 9px; min-height: 2px; border-radius: 99px; transition: height 0.6s var(--ease); }
+.b.last, .key.last { background: rgba(246, 239, 237, 0.18); }
+.b.now, .key.now { background: linear-gradient(180deg, var(--pink), var(--red)); }
+.chart-note { text-transform: none; line-height: 1.7; }
+.key { display: inline-block; width: 8px; height: 8px; border-radius: 2px; vertical-align: 0; }
+
+.search {
+  width: 100%; min-height: 48px; padding: 12px 16px; border-radius: 99px; border: 1px solid var(--rule); background: var(--glass); font-size: 1rem;
+}
+.search:focus { outline: none; border-color: var(--pink); }
+
+.settings-section { display: grid; gap: 12px; margin-bottom: 22px; }
+.settings-section h3 { margin: 0; }
+.cat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.cat { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 14px; border-radius: 99px; border: 1px solid var(--rule); }
+.cat button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; }
+.cat-add { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.cat-add input { min-height: 50px; padding: 12px 16px; border-radius: 99px; border: 1px solid var(--rule); background: var(--glass); font-size: 1rem; }
+.cat-add input:focus { outline: none; border-color: var(--pink); }
+
+.toast-action { border: 0; background: var(--black); color: var(--ink); border-radius: 99px; padding: 8px 14px; font-weight: 500; margin-left: auto; }
+.toast-error .toast-action { background: #fff; color: var(--red); }
+.chips-field .chip { font-family: var(--font); font-size: 0.95rem; font-weight: 400; text-transform: none; color: var(--ink); }

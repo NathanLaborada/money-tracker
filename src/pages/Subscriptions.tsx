@@ -89,7 +89,7 @@ export default function Subscriptions({ data, today, actions }: PageProps) {
 
       {modal && (
         <Modal title={modal === 'new' ? 'Add Subscription' : 'Edit Subscription'} onClose={() => setModal(null)}>
-          <SubscriptionForm initial={modal === 'new' ? undefined : modal} today={today} onSave={save} onCancel={() => setModal(null)} />
+          <SubscriptionForm initial={modal === 'new' ? undefined : modal} today={today} categories={data.categories} onSave={save} onCancel={() => setModal(null)} />
         </Modal>
       )}
     </>

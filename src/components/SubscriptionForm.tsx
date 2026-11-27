@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { CATEGORIES, CYCLES, type Category, type Cycle, type Subscription } from '../types';
+import { CYCLES, type Category, type Cycle, type Subscription } from '../types';
 import { AMOUNT_ERROR, centavosToInput, parseAmount } from '../utils/currency';
 import { isValidISODate } from '../utils/dateUtils';
 import { newId } from '../utils/storage';
@@ -8,16 +8,19 @@ import { DATE_ERROR, Field, FormActions, type FormErrors } from './Field';
 interface Props {
   initial?: Subscription;
   today: string;
+  categories: Category[];
   onSave: (subscription: Subscription) => void;
   onCancel: () => void;
 }
 
-export default function SubscriptionForm({ initial, today, onSave, onCancel }: Props) {
+export default function SubscriptionForm({ initial, today, categories, onSave, onCancel }: Props) {
   const [name, setName] = useState(initial?.name ?? '');
   const [amount, setAmount] = useState(initial ? centavosToInput(initial.amount) : '');
   const [cycle, setCycle] = useState<Cycle>(initial?.cycle ?? 'Monthly');
   const [nextDue, setNextDue] = useState(initial?.nextDue ?? today);
-  const [category, setCategory] = useState<Category>(initial?.category ?? 'Personal Stuff');
+  const [category, setCategory] = useState<Category>(
+    initial?.category ?? (categories.includes('Personal Stuff') ? 'Personal Stuff' : categories[0]),
+  );
   const [active, setActive] = useState(initial?.active ?? true);
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [errors, setErrors] = useState<FormErrors>({});
@@ -99,7 +102,7 @@ export default function SubscriptionForm({ initial, today, onSave, onCancel }: P
         </Field>
         <Field id="sub-category" label="Expense category">
           <select id="sub-category" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

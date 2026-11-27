@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AppData, Category, Cycle } from '../types';
 import {
-  dashboardSummary, dueStatus, filterExpenses, investmentBreakdown, monthlyCost, newestFirst, nextDueDate, recentActivity,
+  dailyPace, dailyTotals, dashboardSummary, dueStatus, filterExpenses, investmentBreakdown, monthlyCost, newestFirst, nextDueDate, recentActivity,
   subscriptionSummary,
 } from './calculations';
 import { formatPeso, parseAmount } from './currency';
 import { addMonths, endOfMonth, isValidISODate, monthRange, startOfWeek, weekRange } from './dateUtils';
-import { parseBackup, validateData } from './storage';
+import { categoryNameError, mergeCategories, parseBackup, validateData } from './storage';
 
 let seq = 0;
 const allowance = (amount: number, date: string) => ({ id: `a${++seq}`, amount, date, notes: '', createdAt: seq });
@@ -74,6 +74,7 @@ describe('dashboard summary', () => {
     ],
     investments: [investment('Index Fund', 500000)],
     subscriptions: [],
+    categories: [],
   };
   const s = dashboardSummary(data, today);
 
@@ -93,7 +94,7 @@ describe('dashboard summary', () => {
     expect(over.remaining).toBe(-50000);
   });
   it('empty data gives zeros', () => {
-    const empty = dashboardSummary({ allowances: [], expenses: [], investments: [], subscriptions: [] }, today);
+    const empty = dashboardSummary({ allowances: [], expenses: [], investments: [], subscriptions: [], categories: [] }, today);
     expect(empty).toMatchObject({ weekAllowance: 0, weekExpenses: 0, remaining: 0, monthExpenses: 0, totalInvested: 0 });
   });
   it('editing or deleting an expense changes the derived totals', () => {
@@ -135,7 +136,7 @@ describe('storage validation', () => {
     const good = expense(1000, '2026-10-13');
     const result = validateData({
       allowances: [allowance(500, '2026-10-13'), { id: 'x', amount: -1, date: '2026-10-13' }, null],
-      expenses: [good, good, { ...good, id: 'y', category: 'Games' }, { ...good, id: 'z', amount: 1.5 }],
+      expenses: [good, good, { ...good, id: 'y', category: '  ' }, { ...good, id: 'z', amount: 1.5 }],
       investments: 'oops',
     })!;
     expect(result.data.allowances).toHaveLength(1);
@@ -149,7 +150,7 @@ describe('storage validation', () => {
     expect(parseBackup('not json')).toBeTypeOf('string');
     expect(parseBackup('{"foo":1}')).toBeTypeOf('string');
     expect(parseBackup('{"allowances":[],"expenses":[],"investments":[]}')).toEqual({
-      data: { allowances: [], expenses: [], investments: [], subscriptions: [] }, skipped: 0,
+      data: { allowances: [], expenses: [], investments: [], subscriptions: [], categories: ['Transport', 'Food', 'Personal Stuff'] }, skipped: 0,
     });
   });
   it('validates subscriptions and accepts older data without them', () => {
@@ -190,5 +191,39 @@ describe('subscriptions', () => {
     expect(dueStatus(subscription('X', 100, 'Monthly', today), today)).toBe('soon');
     expect(dueStatus(subscription('X', 100, 'Monthly', '2026-10-22'), today)).toBe('later');
     expect(dueStatus({ ...subscription('X', 100, 'Monthly', '2026-01-01'), active: false }, today)).toBe('paused');
+  });
+});
+
+describe('custom categories', () => {
+  it('keeps custom categories and adds any a record uses', () => {
+    const result = validateData({
+      allowances: [], investments: [],
+      expenses: [expense(100, '2026-10-13', 'Games')],
+      categories: ['Food', ' food ', 'School', '', 42],
+    })!;
+    expect(result.skipped).toBe(0);
+    expect(result.data.expenses[0].category).toBe('Games');
+    expect(result.data.categories).toEqual(['Food', 'School', 'Games']);
+  });
+  it('falls back to the defaults for old data', () => {
+    expect(mergeCategories(undefined, [])).toEqual(['Transport', 'Food', 'Personal Stuff']);
+    expect(mergeCategories([], ['Load'])).toEqual(['Transport', 'Food', 'Personal Stuff', 'Load']);
+  });
+  it('rejects empty, duplicate, reserved and too-long names', () => {
+    const list = ['Food'];
+    expect(categoryNameError('School', list)).toBeNull();
+    for (const bad of ['', '  ', 'food', 'All', 'x'.repeat(31)]) expect(categoryNameError(bad, list)).not.toBeNull();
+  });
+});
+
+describe('weekly pace and daily totals', () => {
+  it('splits what is left over the rest of the week, today included', () => {
+    expect(dailyPace(70000, '2026-10-12')).toEqual({ daysLeft: 7, perDay: 10000 }); // Monday
+    expect(dailyPace(10001, '2026-10-17')).toEqual({ daysLeft: 2, perDay: 5000 }); // Saturday, rounds down
+    expect(dailyPace(-500, '2026-10-18')).toEqual({ daysLeft: 1, perDay: 0 }); // overspent Sunday
+  });
+  it('totals each day Monday to Sunday', () => {
+    const list = [expense(100, '2026-10-12'), expense(250, '2026-10-12'), expense(900, '2026-10-18'), expense(5, '2026-10-19')];
+    expect(dailyTotals(list, '2026-10-12')).toEqual([350, 0, 0, 0, 0, 0, 900]);
   });
 });

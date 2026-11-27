@@ -1,9 +1,9 @@
 import {
-  CATEGORIES,
   CYCLES,
+  DEFAULT_CATEGORIES,
+  MAX_CATEGORY_LENGTH,
   type Allowance,
   type AppData,
-  type Category,
   type Cycle,
   type Expense,
   type Investment,
@@ -14,7 +14,9 @@ import { isValidISODate } from './dateUtils';
 
 const STORAGE_KEY = 'money-tracker-data-v1';
 
-export const emptyData = (): AppData => ({ allowances: [], expenses: [], investments: [], subscriptions: [] });
+export const emptyData = (): AppData => ({
+  allowances: [], expenses: [], investments: [], subscriptions: [], categories: [...DEFAULT_CATEGORIES],
+});
 
 export function newId(): string {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -49,8 +51,8 @@ function toAllowance(v: unknown): Allowance | null {
 
 function toExpense(v: unknown): Expense | null {
   const b = base(v);
-  const category = (v as Obj)?.category as Category;
-  if (!b || !CATEGORIES.includes(category)) return null;
+  const category = b ? text((v as Obj).category, MAX_CATEGORY_LENGTH) : '';
+  if (!b || !category) return null;
   return { ...b, category, description: text((v as Obj).description, 120) };
 }
 
@@ -65,12 +67,32 @@ function toSubscription(v: unknown): Subscription | null {
   const b = base({ ...v, date: v.nextDue });
   const name = text(v.name, 80);
   const cycle = v.cycle as Cycle;
-  const category = v.category as Category;
-  if (!b || !name || !CYCLES.includes(cycle) || !CATEGORIES.includes(category)) return null;
+  const category = text(v.category, MAX_CATEGORY_LENGTH);
+  if (!b || !name || !CYCLES.includes(cycle) || !category) return null;
   return {
     id: b.id, name, amount: b.amount, cycle, nextDue: b.date, category,
     active: v.active !== false, notes: b.notes, createdAt: b.createdAt,
   };
+}
+
+/** Saved category list (defaults if missing/empty), de-duplicated, plus any category a record uses so none is orphaned. */
+export function mergeCategories(saved: unknown, used: string[]): string[] {
+  const names = Array.isArray(saved) ? saved.map((c) => text(c, MAX_CATEGORY_LENGTH)).filter(Boolean) : [];
+  const out: string[] = [];
+  for (const name of [...(names.length ? names : DEFAULT_CATEGORIES), ...used]) {
+    if (!out.some((c) => c.toLowerCase() === name.toLowerCase())) out.push(name);
+  }
+  return out;
+}
+
+/** Why a new category name can't be added, or null if it's fine. */
+export function categoryNameError(name: string, existing: string[]): string | null {
+  const n = name.trim();
+  if (!n) return 'Type a category name.';
+  if (n.length > MAX_CATEGORY_LENGTH) return `Keep it under ${MAX_CATEGORY_LENGTH + 1} characters.`;
+  if (n.toLowerCase() === 'all') return '“All” is used by the filter. Pick another name.';
+  if (existing.some((c) => c.toLowerCase() === n.toLowerCase())) return 'That category already exists.';
+  return null;
 }
 
 export interface ValidationResult {
@@ -98,12 +120,15 @@ export function validateData(raw: unknown): ValidationResult | null {
     }
     return out;
   }
+  const expenses = clean(raw.expenses, toExpense);
+  const subscriptions = clean(raw.subscriptions, toSubscription); // absent in older data/backups → []
   return {
     data: {
       allowances: clean(raw.allowances, toAllowance),
-      expenses: clean(raw.expenses, toExpense),
+      expenses,
       investments: clean(raw.investments, toInvestment),
-      subscriptions: clean(raw.subscriptions, toSubscription), // absent in older data/backups → []
+      subscriptions,
+      categories: mergeCategories(raw.categories, [...expenses, ...subscriptions].map((r) => r.category)),
     },
     skipped,
   };

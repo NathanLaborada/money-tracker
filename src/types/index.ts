@@ -1,5 +1,7 @@
-export const CATEGORIES = ['Transport', 'Food', 'Personal Stuff'] as const;
-export type Category = (typeof CATEGORIES)[number];
+/** Starting expense categories. Users can add their own; the live list is AppData.categories. */
+export const DEFAULT_CATEGORIES = ['Transport', 'Food', 'Personal Stuff'];
+export const MAX_CATEGORY_LENGTH = 30;
+export type Category = string;
 
 // All amounts are integer centavos (₱1.00 = 100) so sums never hit floating-point errors.
 // All dates are local calendar dates as 'YYYY-MM-DD' strings.
@@ -51,9 +53,12 @@ export interface AppData {
   expenses: Expense[];
   investments: Investment[];
   subscriptions: Subscription[];
+  /** Expense category names, in display order. Always includes every category a record uses. */
+  categories: string[];
 }
 
-export type Collection = keyof AppData;
+/** The record lists (everything except the category names). */
+export type Collection = Exclude<keyof AppData, 'categories'>;
 export type RecordOf<K extends Collection> = AppData[K][number];
 
 export type Tab = 'dashboard' | 'expenses' | 'investments' | 'subscriptions';

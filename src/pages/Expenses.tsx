@@ -3,7 +3,7 @@ import ExpenseForm from '../components/ExpenseForm';
 import ExpenseTable, { NoExpenses } from '../components/ExpenseTable';
 import Modal from '../components/Modal';
 import SummaryCard from '../components/SummaryCard';
-import { CATEGORIES, type Category, type Expense, type PageProps } from '../types';
+import type { Category, Expense, PageProps } from '../types';
 import { filterExpenses, newestFirst, sumAmounts, type RangeFilter } from '../utils/calculations';
 import { formatPeso } from '../utils/currency';
 import { addDays, addMonths, formatDate, formatMonth, formatRange, isValidISODate, monthRange, weekRange } from '../utils/dateUtils';
@@ -120,7 +120,7 @@ export default function Expenses({ data, today, actions }: PageProps) {
             Category
             <select value={category} onChange={(e) => setCategory(e.target.value as Category | 'All')}>
               <option value="All">All categories</option>
-              {CATEGORIES.map((c) => (
+              {data.categories.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
@@ -155,7 +155,7 @@ export default function Expenses({ data, today, actions }: PageProps) {
 
       {modal && (
         <Modal title={modal === 'new' ? 'Add Expense' : 'Edit Expense'} onClose={() => setModal(null)}>
-          <ExpenseForm initial={modal === 'new' ? undefined : modal} today={today} onSave={save} onCancel={() => setModal(null)} />
+          <ExpenseForm initial={modal === 'new' ? undefined : modal} today={today} categories={data.categories} onSave={save} onCancel={() => setModal(null)} />
         </Modal>
       )}
     </>

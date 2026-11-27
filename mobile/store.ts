@@ -1,7 +1,7 @@
 // Phone storage. Data lives in Android SharedPreferences (via @capacitor/preferences), which the OS
 // does not clear like WebView localStorage. Same JSON shape and validation as the laptop app, so
 // backups move freely between the two.
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { Share } from '@capacitor/share';
@@ -58,4 +58,39 @@ export async function shareBackup(data: AppData): Promise<void> {
   }
   const { uri } = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
   await Share.share({ title: 'Money Tracker backup', files: [uri] });
+}
+
+// ---- Colour themes -------------------------------------------------------------------
+// Palettes live in mobile.css ([data-theme='…']). Stored separately from AppData so backups stay
+// interchangeable with the laptop app.
+
+export const THEMES = [
+  { id: 'melon', label: 'Melon' },
+  { id: 'greyscale', label: 'Greyscale' },
+  { id: 'white', label: 'White' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'cash', label: 'Cash' },
+  { id: 'ube', label: 'Ube' },
+] as const;
+export type ThemeId = (typeof THEMES)[number]['id'];
+
+const THEME_KEY = 'monii-theme';
+const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
+
+export async function loadTheme(): Promise<ThemeId> {
+  const value = (await Preferences.get({ key: THEME_KEY }).catch(() => null))?.value;
+  return isTheme(value) ? value : 'melon';
+}
+
+export const saveTheme = (id: ThemeId) => Preferences.set({ key: THEME_KEY, value: id }).catch(() => {});
+
+/** Switches the palette, the browser theme colour and the Android status/nav bar icon colour. */
+export function applyTheme(id: ThemeId) {
+  const root = document.documentElement;
+  root.dataset.theme = id;
+  const css = getComputedStyle(root);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', css.getPropertyValue('--bg').trim());
+  // Light palette → dark icons, dark palette → light icons.
+  const style = css.colorScheme === 'light' ? SystemBarsStyle.Light : SystemBarsStyle.Dark;
+  if (Capacitor.isNativePlatform()) SystemBars.setStyle({ style }).catch(() => {});
 }

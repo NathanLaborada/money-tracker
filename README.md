@@ -17,6 +17,7 @@ I wanted to see how much of my weekly allowance is left without handing my spend
 - Home screen: money left this week (Monday–Sunday) and how much that is per day for the days left, spent this week and this month, a day-by-day chart against last week, spending by category, recent activity
 - Quick logging: tap a category chip, **Save & add another** for several expenses in a row, and one tap to **repeat last allowance**
 - Deletes happen right away with an **Undo** button instead of an "Are you sure?" dialog
+- Six colour themes (Settings → colours): Melon (the original red), Greyscale, White, Dark, Cash (green) and Ube (purple)
 - Your own categories (Settings → categories). Categories still in use can't be removed
 - Spending list with search, filtered by week, month or all time, and by category
 - Saved on the phone. **Settings → Export backup** sends a JSON file through the Android share sheet (Drive, Files, email…). Import brings one back

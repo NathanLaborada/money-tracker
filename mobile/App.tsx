@@ -16,7 +16,7 @@ import {
 import { formatPeso } from '../src/utils/currency';
 import { addDays, addMonths, formatDate, formatMonth, formatRange, monthRange, weekRange } from '../src/utils/dateUtils';
 import { categoryNameError, newId } from '../src/utils/storage';
-import { saveData, shareBackup } from './store';
+import { applyTheme, saveData, saveTheme, shareBackup, THEMES, type ThemeId } from './store';
 
 type View = 'home' | 'spending' | 'allowance';
 type Sheet =
@@ -32,14 +32,23 @@ const buzz = () => void Haptics.impact({ style: ImpactStyle.Light }).catch(() =>
 
 interface Props {
   boot: { data: AppData; warning: string | null };
+  initialTheme: ThemeId;
 }
 
-export default function App({ boot }: Props) {
+export default function App({ boot, initialTheme }: Props) {
   const [data, setData] = useState(boot.data);
   const [view, setView] = useState<View>('home');
   const [sheet, setSheet] = useState<Sheet>(null);
   const [notice, setNotice] = useState<Notice | null>(boot.warning ? { id: 0, kind: 'error', text: boot.warning } : null);
   const today = useToday();
+  const [theme, setTheme] = useState(initialTheme);
+
+  function pickTheme(id: ThemeId) {
+    setTheme(id);
+    applyTheme(id);
+    saveTheme(id);
+    buzz();
+  }
 
   const notify = useCallback(
     (kind: NoticeKind, text: string, action?: Notice['action']) => setNotice({ id: Date.now(), kind, text, action }),
@@ -211,6 +220,7 @@ export default function App({ boot }: Props) {
 
       {sheet?.kind === 'settings' && (
         <Modal title="Settings" onClose={() => setSheet(null)}>
+          <ThemePicker value={theme} onChange={pickTheme} />
           <Categories data={data} onChange={(categories) => setData((d) => ({ ...d, categories }))} />
           <section className="settings-section">
             <h3 className="mono">backup</h3>
@@ -452,6 +462,34 @@ function AllowanceList({ data, today, editAllowance, lastAllowance, repeatAllowa
         ))}
       </List>
     </>
+  );
+}
+
+// ---- Settings: colours -------------------------------------------------------------
+
+function ThemePicker({ value, onChange }: { value: ThemeId; onChange: (id: ThemeId) => void }) {
+  return (
+    <fieldset className="settings-section">
+      <legend className="mono">
+        colours
+      </legend>
+      <div className="themes">
+        {THEMES.map((t) => (
+          <label key={t.id} className="theme-opt">
+            <input type="radio" name="theme" value={t.id} checked={value === t.id} onChange={() => onChange(t.id)} />
+            {/* data-theme on the card previews that palette's own colours */}
+            <span className="theme-card" data-theme={t.id}>
+              <span className="theme-dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              {t.label}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

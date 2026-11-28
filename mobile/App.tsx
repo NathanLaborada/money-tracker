@@ -2,7 +2,7 @@
 // with the laptop app in ../src; this file is just the mobile screens.
 import { App as Native } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from 'react';
 import AllowanceForm from '../src/components/AllowanceForm';
 import DataBackup from '../src/components/DataBackup';
 import ExpenseForm from '../src/components/ExpenseForm';
@@ -11,14 +11,16 @@ import Toast, { type Notice } from '../src/components/Toast';
 import { MAX_CATEGORY_LENGTH, type Allowance, type AppData, type Expense, type NoticeKind } from '../src/types';
 import { useToday } from '../src/useToday';
 import {
-  dailyPace, dailyTotals, dashboardSummary, filterByRange, filterExpenses, newestFirst, recentActivity, sumAmounts, totalInRange,
+  carryOver, dailyPace, dailyTotals, dashboardSummary, filterByRange, filterExpenses, newestFirst, recentActivity, sumAmounts, totalInRange,
 } from '../src/utils/calculations';
 import { formatPeso } from '../src/utils/currency';
 import { addDays, addMonths, formatDate, formatMonth, formatRange, monthRange, weekRange } from '../src/utils/dateUtils';
 import { categoryNameError, newId } from '../src/utils/storage';
-import { applyTheme, saveData, saveTheme, shareBackup, THEMES, type ThemeId } from './store';
+import { applyFont, applyTheme, FONTS, savePrefs, saveData, saveTheme, shareBackup, THEMES, type Prefs, type ThemeId } from './store';
 
 type View = 'home' | 'spending' | 'allowance';
+const VIEWS: View[] = ['home', 'spending', 'allowance']; // tab order, also the swipe order
+type Slide = 'next' | 'prev' | null;
 type Sheet =
   | { kind: 'add' }
   | { kind: 'settings' }
@@ -33,11 +35,14 @@ const buzz = () => void Haptics.impact({ style: ImpactStyle.Light }).catch(() =>
 interface Props {
   boot: { data: AppData; warning: string | null };
   initialTheme: ThemeId;
+  initialPrefs: Prefs;
 }
 
-export default function App({ boot, initialTheme }: Props) {
+export default function App({ boot, initialTheme, initialPrefs }: Props) {
   const [data, setData] = useState(boot.data);
   const [view, setView] = useState<View>('home');
+  const [slide, setSlide] = useState<Slide>(null);
+  const [prefs, setPrefs] = useState(initialPrefs);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [notice, setNotice] = useState<Notice | null>(boot.warning ? { id: 0, kind: 'error', text: boot.warning } : null);
   const today = useToday();
@@ -49,6 +54,58 @@ export default function App({ boot, initialTheme }: Props) {
     saveTheme(id);
     buzz();
   }
+
+  function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {
+    const next = { ...prefs, [key]: value };
+    setPrefs(next);
+    savePrefs(next);
+    if (key === 'font') applyFont(next.font);
+    buzz();
+  }
+
+  function go(next: View, how: Slide = null) {
+    setView(next);
+    setSlide(how);
+    window.scrollTo(0, 0);
+  }
+
+  // Swipe between tabs: the page follows the finger, then the next tab slides in from that side.
+  const mainRef = useRef<HTMLElement>(null);
+  const touch = useRef<{ x: number; y: number; dx: number; axis?: 'x' | 'y' } | null>(null);
+  const step = (dx: number) => VIEWS[VIEWS.indexOf(view) + (dx < 0 ? 1 : -1)]; // swipe left = next tab
+  const swipe = {
+    onTouchStart(e: TouchEvent) {
+      // Leave sideways-scrolling rows (category pills) and text fields alone.
+      const skip = !prefs.swipe || (e.target as Element).closest('.scroll, input, textarea, select');
+      touch.current = skip ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 };
+    },
+    onTouchMove(e: TouchEvent) {
+      const t = touch.current;
+      if (!t || !mainRef.current) return;
+      const dx = e.touches[0].clientX - t.x;
+      const dy = e.touches[0].clientY - t.y;
+      t.axis ??= Math.abs(dx) > 10 ? 'x' : Math.abs(dy) > 10 ? 'y' : undefined;
+      if (t.axis !== 'x') return;
+      t.dx = step(dx) ? dx : dx * 0.25; // rubber-band at the first/last tab
+      mainRef.current.style.transition = 'none';
+      mainRef.current.style.transform = `translateX(${t.dx}px)`;
+    },
+    onTouchCancel() {
+      touch.current = null;
+      mainRef.current?.style.removeProperty('transform');
+      mainRef.current?.style.removeProperty('transition');
+    },
+    onTouchEnd() {
+      const t = touch.current;
+      swipe.onTouchCancel(); // snaps back (CSS transition) unless we move on
+      if (!t || t.axis !== 'x') return;
+      const target = Math.abs(t.dx) > 70 ? step(t.dx) : undefined;
+      if (target) {
+        buzz();
+        go(target, t.dx < 0 ? 'next' : 'prev');
+      }
+    },
+  };
 
   const notify = useCallback(
     (kind: NoticeKind, text: string, action?: Notice['action']) => setNotice({ id: Date.now(), kind, text, action }),
@@ -67,7 +124,7 @@ export default function App({ boot, initialTheme }: Props) {
   useEffect(() => {
     const listener = Native.addListener('backButton', () => {
       if (nav.current.sheet) setSheet(null);
-      else if (nav.current.view !== 'home') setView('home');
+      else if (nav.current.view !== 'home') (setView('home'), setSlide(null));
       else Native.minimizeApp();
     });
     return () => void listener.then((l) => l.remove());
@@ -108,7 +165,7 @@ export default function App({ boot, initialTheme }: Props) {
 
   const editExpense = (e: Expense) => setSheet({ kind: 'expense', record: e });
   const editAllowance = (a: Allowance) => setSheet({ kind: 'allowance', record: a });
-  const screen = { data, today, editExpense, editAllowance, lastAllowance, repeatAllowance };
+  const screen = { data, today, editExpense, editAllowance, lastAllowance, repeatAllowance, prefs, go };
 
   return (
     <div className="app">
@@ -121,7 +178,8 @@ export default function App({ boot, initialTheme }: Props) {
         </button>
       </header>
 
-      <main>
+      {/* key remounts on tab change so the slide-in animation replays */}
+      <main key={view} ref={mainRef} className={slide ? `slide-${slide}` : undefined} {...swipe}>
         {view === 'home' && <Home {...screen} />}
         {view === 'spending' && <Spending {...screen} />}
         {view === 'allowance' && <AllowanceList {...screen} />}
@@ -140,7 +198,7 @@ export default function App({ boot, initialTheme }: Props) {
             type="button"
             className="tab"
             aria-current={view === id ? 'page' : undefined}
-            onClick={() => (setView(id), window.scrollTo(0, 0))}
+            onClick={() => go(id)}
           >
             {label}
             {count !== null && <sup>({count})</sup>}
@@ -220,6 +278,7 @@ export default function App({ boot, initialTheme }: Props) {
 
       {sheet?.kind === 'settings' && (
         <Modal title="Settings" onClose={() => setSheet(null)}>
+          <Preferences prefs={prefs} onChange={setPref} />
           <ThemePicker value={theme} onChange={pickTheme} />
           <Categories data={data} onChange={(categories) => setData((d) => ({ ...d, categories }))} />
           <section className="settings-section">
@@ -258,14 +317,18 @@ interface ScreenProps {
   editAllowance: (a: Allowance) => void;
   lastAllowance?: Allowance;
   repeatAllowance: () => void;
+  prefs: Prefs;
+  go: (view: View) => void;
 }
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAllowance }: ScreenProps) {
+function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAllowance, prefs, go }: ScreenProps) {
   const s = dashboardSummary(data, today);
-  const over = s.remaining < 0;
-  const pace = dailyPace(s.remaining, today);
+  const carry = prefs.carryOver ? carryOver(data, today) : 0;
+  const remaining = s.remaining + carry;
+  const over = remaining < 0;
+  const pace = dailyPace(remaining, today);
 
   const weekExpenses = filterByRange(data.expenses, s.week);
   const byCategory = data.categories
@@ -289,13 +352,14 @@ function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAl
           monii
         </span>
         <p className="mono hero-label">{over ? 'overspent' : 'left to spend'} · this week</p>
-        <p className="hero-amount">{formatPeso(s.remaining)}</p>
-        {s.remaining > 0 && (
+        <p className="hero-amount">{formatPeso(remaining)}</p>
+        {remaining > 0 && (
           <p className="hero-pace">
             ≈ {formatPeso(pace.perDay)} a day · {pace.daysLeft} {pace.daysLeft === 1 ? 'day' : 'days'} left
           </p>
         )}
         <p className="mono hero-meta">
+          {carry !== 0 && `${formatPeso(carry)} carried + `}
           {formatPeso(s.weekAllowance)} in − {formatPeso(s.weekExpenses)} out
           <br />
           {formatRange(s.week)}
@@ -311,6 +375,18 @@ function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAl
         <Stat label="spent · week" value={formatPeso(s.weekExpenses)} />
         <Stat label={`spent · ${formatMonth(today).split(' ')[0].toLowerCase()}`} value={formatPeso(s.monthExpenses)} />
       </div>
+
+      {prefs.allowanceCard && (
+        <button type="button" className="panel" onClick={() => go('allowance')}>
+          <span className="mono">allowance · this week ↗</span>
+          <span className="panel-amount">{formatPeso(s.weekAllowance)}</span>
+          <span className="mono panel-meta">
+            {formatMonth(today).split(' ')[0].toLowerCase()} {formatPeso(totalInRange(data.allowances, s.month))}
+            {prefs.carryOver && ` · carried ${formatPeso(carry)}`}
+            {lastAllowance && ` · last ${formatPeso(lastAllowance.amount)} on ${formatDate(lastAllowance.date)}`}
+          </span>
+        </button>
+      )}
 
       <Title>Vs last week</Title>
       <div
@@ -363,7 +439,10 @@ function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAl
           return <Row key={item.id} date={item.date} title={item.label} sub={item.detail} amount={item.amount} isIn={isIn} onClick={open} />;
         })}
       </List>
-      <p className="footnote mono">Weeks run Monday–Sunday. Unused allowance does not carry over.</p>
+      <p className="footnote mono">
+        Weeks run Monday–Sunday.{' '}
+        {prefs.carryOver ? 'Unused allowance carries over to the next week, and so does overspending.' : 'Unused allowance does not carry over.'}
+      </p>
     </>
   );
 }
@@ -461,6 +540,47 @@ function AllowanceList({ data, today, editAllowance, lastAllowance, repeatAllowa
           <Row key={a.id} date={a.date} title={a.notes || 'Allowance'} sub="Allowance" amount={a.amount} isIn onClick={() => editAllowance(a)} />
         ))}
       </List>
+    </>
+  );
+}
+
+// ---- Settings: preferences ---------------------------------------------------------
+
+const TOGGLES: { key: 'carryOver' | 'allowanceCard' | 'swipe'; label: string; hint: string }[] = [
+  { key: 'carryOver', label: 'Carry over allowance', hint: 'Leftover money (or overspending) rolls into next week.' },
+  { key: 'allowanceCard', label: 'Allowance card on Home', hint: 'This week, this month and your last allowance.' },
+  { key: 'swipe', label: 'Swipe between tabs', hint: 'Swipe left for Spending, right to go back.' },
+];
+
+function Preferences({ prefs, onChange }: { prefs: Prefs; onChange: <K extends keyof Prefs>(key: K, value: Prefs[K]) => void }) {
+  return (
+    <>
+      <section className="settings-section">
+        <h3 className="mono">preferences</h3>
+        <div>
+          {TOGGLES.map((t) => (
+            <label key={t.key} className="toggle">
+              <span>
+                {t.label}
+                <small>{t.hint}</small>
+              </span>
+              <input type="checkbox" role="switch" checked={prefs[t.key]} onChange={(e) => onChange(t.key, e.target.checked)} />
+            </label>
+          ))}
+        </div>
+      </section>
+      <fieldset className="settings-section">
+        <legend className="mono">font</legend>
+        <div className="chips">
+          {FONTS.map((f) => (
+            <label key={f.id} className="chip">
+              <input type="radio" name="font" checked={prefs.font === f.id} onChange={() => onChange('font', f.id)} />
+              {/* data-font previews each font in its own typeface */}
+              <span data-font={f.id}>{f.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </>
   );
 }

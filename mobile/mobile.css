@@ -345,3 +345,41 @@ dialog.modal form { display: grid; gap: 14px; }
 .theme-opt input:focus-visible + .theme-card { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 fieldset.settings-section { border: 0; padding: 0; margin: 0 0 22px; min-width: 0; }
 fieldset.settings-section legend { padding: 0; margin-bottom: 12px; }
+
+/* ---- v1.3: preferences (fonts, toggles, allowance card, swipe) ---- */
+/* Font choice: <html data-font>. Only Geist is bundled; the rest are the phone's own fonts. The same
+   attribute on a picker chip previews that font. */
+[data-font='system'] { --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+[data-font='serif'] { --font: 'Iowan Old Style', Georgia, 'Noto Serif', serif; }
+[data-font='mono'] { --font: var(--mono); }
+[data-font] { font-family: var(--font); }
+
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.toggle small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.82rem; }
+.toggle input {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; margin: 0; width: 48px; height: 28px; border-radius: 99px;
+  background: var(--faint); transition: background 0.2s;
+}
+.toggle input::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink);
+  transition: transform 0.2s var(--ease);
+}
+.toggle input:checked { background: var(--accent); }
+.toggle input:checked::after { transform: translateX(20px); background: var(--on-accent); }
+
+.panel {
+  display: grid; gap: 6px; width: 100%; text-align: left; padding: 16px; border-radius: 22px;
+  border: 1px solid var(--rule); background: var(--glass); color: var(--ink);
+}
+.panel:active { background: var(--faint); }
+.panel-amount { font-size: 2rem; font-weight: 300; letter-spacing: -0.05em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.panel-meta { text-transform: none; line-height: 1.6; }
+
+/* Swipe: main follows the finger (inline transform), snaps back with this transition, and the next tab
+   slides in from the side it came from. clip stops the dragged page from making the screen scroll sideways. */
+.app { overflow-x: hidden; overflow-x: clip; }
+main { transition: transform 0.25s var(--ease); }
+.slide-next { animation: from-right 0.3s var(--ease); }
+.slide-prev { animation: from-left 0.3s var(--ease); }
+@keyframes from-right { from { opacity: 0; transform: translateX(48px); } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-48px); } }

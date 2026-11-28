@@ -56,6 +56,12 @@ export function dashboardSummary(data: AppData, today: string): DashboardSummary
   };
 }
 
+/** Allowance left over from every week before the one containing `today`. Overspending carries too, as a negative. */
+export function carryOver(data: AppData, today: string): number {
+  const before = { to: addDays(weekRange(today).from, -1) };
+  return totalInRange(data.allowances, before) - totalInRange(data.expenses, before);
+}
+
 /** Days left in the Monday–Sunday week (today included) and how much can be spent per day, rounded down. */
 export function dailyPace(remaining: number, today: string): { daysLeft: number; perDay: number } {
   const daysLeft = 7 - ((parseISODate(today).getDay() + 6) % 7);

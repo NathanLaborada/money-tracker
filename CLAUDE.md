@@ -33,6 +33,7 @@ Shared and reused by the phone app (change with care, since it affects both): `s
 - Deletes have no confirm dialog: the record is removed and the toast's `action` (Undo) puts it back. "Repeat last allowance" also offers Undo.
 - "Save & add another": `ExpenseForm` reads `submitter.name === 'again'`, and App.tsx remounts the form via `key={saved}`, keeping the last date. It must stay *after* `FormActions` in the DOM: the keyboard's Enter/Go key presses the first submit button (this was a user-reported bug).
 - Colour themes: palettes are `[data-theme='…']` blocks at the top of `mobile.css` (melon = default on `:root`), all components use role tokens (`--bg`, `--ink`, `--accent`, `--pos`, `--err`, …), never raw colours. `THEMES`/`loadTheme`/`saveTheme`/`applyTheme` in `store.ts`; the choice is its own Preferences key `monii-theme` (not in AppData, so backups don't carry it). `applyTheme` sets `<html data-theme>`, the theme-color meta, and the status-bar icon style from the palette's `color-scheme`. To add a theme: one CSS block + one `THEMES` entry.
+- Preferences (Settings → preferences): `Prefs` in `store.ts`, own Preferences key `monii-prefs` (not in AppData, like the theme), every field validated on load. Carry-over uses `carryOver()` in `calculations.ts` (all weeks before this one, deficits included) and only changes the phone's Home numbers. Fonts: `<html data-font>` overrides `--font`; only Geist is bundled, the others are system stacks. Swipe: touch handlers on `<main>` (keyed by view so `.slide-next/prev` replays), ignored inside `.scroll`/inputs.
 - Haptics: `buzz()` in App.tsx (`@capacitor/haptics`, errors swallowed).
 - Fonts: hand-written `@font-face` rules at the top of `mobile.css` point into `node_modules/@fontsource*/files` (Latin + Latin-ext woff2 only; ₱ is in Latin-ext). Don't import the Fontsource CSS: it bundles every subset.
 - The file input has no `accept`: Capacitor turns it into a MIME filter and Android often labels `.json` as octet-stream.
@@ -57,6 +58,7 @@ One design everywhere: cream blackletter "m" (UnifrakturMaguntia, the wordmark f
 
 ## History
 
+- 2026-11-29: phone preferences: allowance carry-over, Home allowance card, font choice, swipe between tabs.
 - 2026-11-28: iPhone home-screen web app on GitHub Pages (offline service worker); new blackletter-"m" gradient icon on both platforms (replaced the peso coin); Enter key in the expense form now saves instead of "save & add another".
 - 2026-10: laptop app (allowance, expenses, investments, subscriptions, backup).
 - 2026-11-28: six colour themes in Settings (melon, greyscale, white, dark, cash, ube).

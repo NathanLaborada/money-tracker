@@ -87,6 +87,50 @@ export async function loadTheme(): Promise<ThemeId> {
 
 export const saveTheme = (id: ThemeId) => Preferences.set({ key: THEME_KEY, value: id }).catch(() => {});
 
+// ---- Preferences ---------------------------------------------------------------------
+// Display choices only, kept out of AppData (like the theme) so backups stay laptop-compatible.
+// Fonts: Geist is bundled; the others are the phone's own fonts, so nothing is downloaded.
+
+export const FONTS = [
+  { id: 'geist', label: 'Geist' },
+  { id: 'system', label: 'System' },
+  { id: 'serif', label: 'Serif' },
+  { id: 'mono', label: 'Mono' },
+] as const;
+export type FontId = (typeof FONTS)[number]['id'];
+
+export interface Prefs {
+  carryOver: boolean; // unused allowance rolls into the next week
+  allowanceCard: boolean; // allowance panel on Home
+  swipe: boolean; // swipe left/right to change tabs
+  font: FontId;
+}
+export const DEFAULT_PREFS: Prefs = { carryOver: false, allowanceCard: false, swipe: true, font: 'geist' };
+
+const PREFS_KEY = 'monii-prefs';
+
+export async function loadPrefs(): Promise<Prefs> {
+  const raw = (await Preferences.get({ key: PREFS_KEY }).catch(() => null))?.value;
+  let saved: Record<string, unknown> = {};
+  try {
+    saved = JSON.parse(raw ?? '{}') ?? {};
+  } catch {
+    // Unreadable prefs: fall back to defaults.
+  }
+  const flag = (k: 'carryOver' | 'allowanceCard' | 'swipe') => (typeof saved[k] === 'boolean' ? (saved[k] as boolean) : DEFAULT_PREFS[k]);
+  return {
+    carryOver: flag('carryOver'),
+    allowanceCard: flag('allowanceCard'),
+    swipe: flag('swipe'),
+    font: FONTS.some((f) => f.id === saved.font) ? (saved.font as FontId) : DEFAULT_PREFS.font,
+  };
+}
+
+export const savePrefs = (p: Prefs) => Preferences.set({ key: PREFS_KEY, value: JSON.stringify(p) }).catch(() => {});
+
+/** Font stacks are [data-font='…'] rules in mobile.css. */
+export const applyFont = (id: FontId) => void (document.documentElement.dataset.font = id);
+
 /** Switches the palette, the browser theme colour and the Android status/nav bar icon colour. */
 export function applyTheme(id: ThemeId) {
   const root = document.documentElement;

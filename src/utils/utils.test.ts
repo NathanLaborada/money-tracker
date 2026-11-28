@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppData, Category, Cycle } from '../types';
 import {
-  dailyPace, dailyTotals, dashboardSummary, dueStatus, filterExpenses, investmentBreakdown, monthlyCost, newestFirst, nextDueDate, recentActivity,
+  carryOver, dailyPace, dailyTotals, dashboardSummary, dueStatus, filterExpenses, investmentBreakdown, monthlyCost, newestFirst, nextDueDate, recentActivity,
   subscriptionSummary,
 } from './calculations';
 import { formatPeso, parseAmount } from './currency';
@@ -92,6 +92,11 @@ describe('dashboard summary', () => {
   it('shows negative balance when overspent', () => {
     const over = dashboardSummary({ ...data, expenses: [expense(200000, today)] }, today);
     expect(over.remaining).toBe(-50000);
+  });
+  it('carries over earlier weeks only, deficits included', () => {
+    const d = { ...data, allowances: [allowance(100000, '2026-10-05'), allowance(50000, today)], expenses: [expense(30000, '2026-10-11'), expense(9000, today)] };
+    expect(carryOver(d, today)).toBe(70000); // this week's records are not carried
+    expect(carryOver({ ...d, expenses: [expense(130000, '2026-10-06')] }, today)).toBe(-30000);
   });
   it('empty data gives zeros', () => {
     const empty = dashboardSummary({ allowances: [], expenses: [], investments: [], subscriptions: [], categories: [] }, today);

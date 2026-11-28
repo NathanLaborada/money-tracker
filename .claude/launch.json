@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "money-tracker", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
-    { "name": "money-tracker-mobile", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:mobile"], "port": 5174 }
+    { "name": "money-tracker-mobile", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:mobile"], "port": 5174 },
+    { "name": "money-tracker-web-build", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "preview", "--config", "vite.mobile.config.ts", "--port", "4174", "--strictPort"], "port": 4174 }
   ]
 }

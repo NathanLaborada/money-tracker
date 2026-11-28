@@ -45,11 +45,14 @@ export async function saveData(data: AppData): Promise<boolean> {
   }
 }
 
-/** Phone: writes the backup to the app cache and opens the share sheet (Drive, Files, Gmail…). Browser: downloads it. */
+/** Phone: writes the backup to the app cache and opens the share sheet (Drive, Files, Gmail…).
+ *  Browser: the share sheet where supported (iPhone home-screen app), otherwise a download. */
 export async function shareBackup(data: AppData): Promise<void> {
   const name = `money-tracker-backup-${todayISO()}.json`;
   const json = exportBackup(data);
   if (!Capacitor.isNativePlatform()) {
+    const file = new File([json], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] });
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: name });
     a.click();

@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><style>
+@font-face { font-family: 'UF'; src: url('../node_modules/@fontsource/unifrakturmaguntia/files/unifrakturmaguntia-latin-400-normal.woff2') format('woff2'); }
+html, body { margin: 0; background: transparent; }
+#i { position: relative; overflow: hidden; display: grid; place-items: center;
+     background: linear-gradient(150deg, #F07A5A 0%, #E5524A 28%, #6b1612 68%, #0F0000 100%); }
+#i span { font-family: 'UF'; color: #F6EFED; line-height: 1; }
+</style></head><body><div id="i"><span>m</span></div>
+<script>
+// ?size=N&shape=square|rounded|circle|adaptive  (adaptive = Android 108dp layer: glyph kept inside the 66dp safe circle)
+const q = new URLSearchParams(location.search), n = +q.get('size'), shape = q.get('shape');
+const i = document.getElementById('i'), s = i.firstChild;
+i.style.width = i.style.height = n + 'px';
+if (shape === 'rounded') i.style.borderRadius = n * 0.2 + 'px';
+if (shape === 'circle') i.style.borderRadius = '50%';
+s.style.fontSize = n * (shape === 'adaptive' ? 0.7 : 0.9) + 'px';
+s.style.transform = `translateY(${-n * (shape === 'adaptive' ? 0.012 : 0.015)}px)`;
+</script></body></html>

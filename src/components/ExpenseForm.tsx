@@ -106,12 +106,13 @@ export default function ExpenseForm({ initial, today, categories, onSave, onSave
       <Field id="expense-notes" label="Notes" optional>
         <textarea id="expense-notes" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
+      <FormActions saving={saving} onCancel={onCancel} />
+      {/* After Save on purpose: the keyboard's Enter/Go key presses the form's first submit button. */}
       {onSaveAnother && !initial && (
         <button type="submit" name="again" className="btn btn-ghost" disabled={saving}>
           Save &amp; add another
         </button>
       )}
-      <FormActions saving={saving} onCancel={onCancel} />
     </form>
   );
 }

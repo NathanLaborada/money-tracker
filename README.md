@@ -37,6 +37,18 @@ Updates install over the old version and keep your data, because every release i
 
 > **Your data lives only on that phone.** Uninstalling the app or clearing its storage deletes it. Use **settings ↗ → Export backup** now and then and keep the file somewhere safe.
 
+## Install on iPhone
+
+iPhones can't install APKs, so the same app is published as a website that you add to your home screen:
+
+1. Open **https://nathanlaborada.github.io/money-tracker/** in **Safari**.
+2. Tap **Share** → **Add to Home Screen** → **Add**.
+3. Open **monii** from the home screen. After the first open it works offline.
+
+It updates by itself: a new version downloads in the background and appears the next time you open the app. Only the app's code comes from the website. Your records are saved on the iPhone and never uploaded.
+
+> Use the home-screen icon, not a Safari tab: Safari may clear a website's data if it isn't opened for a few weeks, but not a home-screen app's. Deleting the icon deletes the data, so export a backup now and then (**Export backup** opens the share sheet → **Save to Files**).
+
 ## Run the laptop app (Windows)
 
 Prerequisite: [Node.js LTS](https://nodejs.org). In PowerShell, inside this folder:
@@ -69,7 +81,7 @@ Then open **http://localhost:5173**. Stop it with **Ctrl + C**. Your records sta
 | `npm run build:mobile` | Type-check and build the phone app into `dist-mobile/` |
 | `npm run android:sync` | Build the phone app and copy it into the `android/` project |
 
-The APK itself is built by GitHub Actions. See [docs/ANDROID.md](docs/ANDROID.md) for how releases and app signing work.
+The APK itself is built by GitHub Actions. See [docs/ANDROID.md](docs/ANDROID.md) for how releases and app signing work. The iPhone website is rebuilt and published on every push to `main` (`.github/workflows/pages.yml`).
 
 ## How it works
 

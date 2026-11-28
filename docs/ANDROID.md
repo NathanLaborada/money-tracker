@@ -54,5 +54,5 @@ Install Android Studio (it brings the SDK and a JDK), run `npm run android:sync`
 These live in `android/`, so keep them if you ever regenerate it with `npx cap add android`:
 
 - `app/build.gradle`: release signing and version numbers from environment variables
-- `res/drawable-v24/ic_launcher_foreground.xml` + `mipmap-anydpi-v26/*.xml`: peso-coin adaptive icon (Android 8+; older phones show Capacitor's default PNG icon)
+- `mipmap-*/ic_launcher_foreground.png` + `mipmap-anydpi-v26/*.xml`: blackletter "m" on a red-to-black gradient, as a full-bleed adaptive layer (Android 8+). `mipmap-*/ic_launcher(_round).png` are the same design for Android 7. All of them, plus the iPhone icons, come from `scripts/render-icons.sh`
 - `res/values/ic_launcher_background.xml` + `styles.xml`: dark `#0F0000` icon background and launch screen

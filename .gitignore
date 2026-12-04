@@ -13,3 +13,7 @@ signing/
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Claude notes — kept local only
+CLAUDE.md
+claude-prompt.md

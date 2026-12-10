@@ -3,9 +3,14 @@
 A personal allowance and spending tracker. It comes as an **Android app** (allowance and spending only) and a **laptop web app** (which also has investments and subscriptions). All data stays on your own device: no accounts, no cloud, no network requests.
 
 <p>
-  <img src="docs/phone-home.jpg" alt="Phone app home screen: remaining allowance this week, spending by category, recent activity" width="280">
-  <img src="docs/phone-add-expense.jpg" alt="Phone app add-expense sheet" width="280">
+  <img src="docs/screenshots/phone-home.jpg" alt="Phone app home: money left this week, daily pace, this week against last week" width="240">
+  <img src="docs/screenshots/phone-spending.jpg" alt="Phone app spending list filtered by week and category" width="240">
+  <img src="docs/screenshots/phone-add-expense.jpg" alt="Phone app add-expense sheet with category chips" width="240">
 </p>
+
+![Laptop dashboard: money left this week with a progress bar, weekly and monthly spending, recent activity](docs/screenshots/laptop-dashboard.jpg)
+
+<sub>All screenshots use made-up sample data (see [Try it with sample data](#try-it-with-sample-data)).</sub>
 
 ## Why
 
@@ -25,8 +30,20 @@ I wanted to see how much of my weekly allowance is left without handing my spend
 - Works offline: fonts and everything else are bundled into the APK. Light vibration on save and delete
 
 **Laptop app (browser, `localhost` only)**
-- Everything above, plus investments (with a pie chart) and subscriptions with due dates
+- Dashboard with money left this week, weekly and monthly spending, recent activity and allowance history
+- Expenses filtered by week, month, a custom date range or all time, and by category
+- Investments with a pie chart of where your money went, and subscriptions with due dates, overdue warnings and one-click "Mark paid" (records the expense and moves the due date)
+- Works offline too: its font is bundled, so it makes no network requests
 - The backup files are the same format in both apps, so you can move data between phone and laptop
+
+<details>
+<summary>More laptop screenshots</summary>
+
+![Expenses page with period and category filters](docs/screenshots/laptop-expenses.jpg)
+![Investments page with distribution chart](docs/screenshots/laptop-investments.jpg)
+![Subscriptions page with due-date status](docs/screenshots/laptop-subscriptions.jpg)
+
+</details>
 
 ## Install the phone app
 
@@ -63,6 +80,16 @@ npm run dev
 ```
 
 Then open **http://localhost:5173**. Stop it with **Ctrl + C**. Your records stay in the browser after you stop it.
+
+### Try it with sample data
+
+To look around without typing anything in, generate a made-up backup (dates are relative to today) and import it with **Import backup** in either app:
+
+```powershell
+node scripts/sample-data.mjs > sample-backup.json
+```
+
+Importing replaces what is already there, so try it in a browser where you have no real data, or export a backup first. `*backup*.json` is git-ignored, so the file won't be committed.
 
 ### Things to know about the laptop app's storage
 
@@ -111,7 +138,7 @@ React 18, TypeScript, Vite, Vitest, Recharts (laptop), Capacitor 8 (Android), Ge
 
 ## Known limitations
 
-- Android only. There's no iOS build.
+- No native iOS app: iPhones use the home-screen web app described above.
 - The phone app has no investments or subscriptions screens. Records imported from a laptop backup are kept and exported again, just not shown.
 - Categories can only be added or removed on the phone. The laptop app shows custom categories that arrive through a backup, but has no screen to manage them.
 - No sync between devices. Move data with Export and Import backup.

@@ -11,7 +11,15 @@ interface Props {
   onDelete: (e: Expense) => void;
 }
 
-export const categoryClass = (c: string) => `badge cat-${c.toLowerCase().replace(/\s+/g, '-')}`;
+const DEFAULT_TONES = ['transport', 'food', 'personal-stuff'];
+
+/** Default categories keep their own colour; custom ones get one of four, picked from the name so it never changes. */
+export function categoryClass(c: string): string {
+  const slug = c.toLowerCase().replace(/\s+/g, '-');
+  if (DEFAULT_TONES.includes(slug)) return `badge cat-${slug}`;
+  const hash = [...slug].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
+  return `badge cat-tone-${hash % 4}`;
+}
 
 export default function ExpenseTable({ expenses, empty, onEdit, onDelete }: Props) {
   if (!expenses.length) return <>{empty}</>;

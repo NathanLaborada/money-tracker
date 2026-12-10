@@ -69,15 +69,16 @@ export default function Dashboard({ data, today, actions }: PageProps) {
 
       <div className="cards">
         <SummaryCard
-          label="Remaining Weekly Allowance"
+          label="Left this week"
           value={formatPeso(s.remaining)}
           tone={overspent ? 'danger' : s.remaining > 0 ? 'positive' : 'default'}
           hint={remainingHint}
+          meter={s.weekAllowance > 0 ? (overspent ? 1 : s.remaining / s.weekAllowance) : undefined} // share of the allowance left
         />
-        <SummaryCard label="Total Weekly Expenses" value={formatPeso(s.weekExpenses)} hint={formatRange(s.week)} />
-        <SummaryCard label="Total Monthly Expenses" value={formatPeso(s.monthExpenses)} hint={formatMonth(today)} />
+        <SummaryCard label="Spent this week" value={formatPeso(s.weekExpenses)} hint={formatRange(s.week)} />
+        <SummaryCard label="Spent this month" value={formatPeso(s.monthExpenses)} hint={formatMonth(today)} />
         <SummaryCard
-          label="Total Investments"
+          label="Invested (all time)"
           value={formatPeso(s.totalInvested)}
           hint={`${data.investments.length} recorded · tracked separately`}
         />

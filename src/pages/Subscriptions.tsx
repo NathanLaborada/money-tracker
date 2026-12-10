@@ -62,7 +62,7 @@ export default function Subscriptions({ data, today, actions }: PageProps) {
 
       {s.overdue > 0 && (
         <div className="alert alert-danger" role="alert">
-          {s.overdue} subscription(s) are past their due date. Mark them as paid, or update the due date.
+          {s.overdue === 1 ? '1 subscription is' : `${s.overdue} subscriptions are`} past the due date. Mark {s.overdue === 1 ? 'it' : 'them'} as paid, or update the due date.
         </div>
       )}
 

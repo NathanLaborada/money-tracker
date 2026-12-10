@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { AppData, Category, Cycle } from '../types';
 import {
@@ -210,6 +211,18 @@ describe('custom categories', () => {
     expect(result.data.expenses[0].category).toBe('Games');
     expect(result.data.categories).toEqual(['Food', 'School', 'Games']);
   });
+  it('gives records the list spelling when only the case differs', () => {
+    const { data } = validateData({
+      allowances: [], investments: [],
+      expenses: [expense(100, '2026-10-13', 'food'), expense(200, '2026-10-13', 'FOOD')],
+      subscriptions: [{ ...subscription('Music', 100, 'Monthly', '2026-10-20'), category: 'personal stuff' }],
+      categories: ['Food', 'Personal Stuff'],
+    })!;
+    expect(data.categories).toEqual(['Food', 'Personal Stuff']);
+    expect(data.expenses.map((e) => e.category)).toEqual(['Food', 'Food']);
+    expect(data.subscriptions[0].category).toBe('Personal Stuff');
+    expect(filterExpenses(data.expenses, {}, 'Food')).toHaveLength(2);
+  });
   it('falls back to the defaults for old data', () => {
     expect(mergeCategories(undefined, [])).toEqual(['Transport', 'Food', 'Personal Stuff']);
     expect(mergeCategories([], ['Load'])).toEqual(['Transport', 'Food', 'Personal Stuff', 'Load']);
@@ -218,6 +231,14 @@ describe('custom categories', () => {
     const list = ['Food'];
     expect(categoryNameError('School', list)).toBeNull();
     for (const bad of ['', '  ', 'food', 'All', 'x'.repeat(31)]) expect(categoryNameError(bad, list)).not.toBeNull();
+  });
+});
+
+describe('offline', () => {
+  it('loads no fonts, styles or scripts from the internet', () => {
+    for (const file of ['index.html', 'mobile/index.html', 'src/styles.css', 'mobile/mobile.css']) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/(@import\s+|url\(\s*['"]?|(href|src)=["'])(https?:)?\/\//);
+    }
   });
 });
 

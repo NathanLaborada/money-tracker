@@ -5,7 +5,7 @@ import Modal from '../components/Modal';
 import SummaryCard from '../components/SummaryCard';
 import type { Category, Expense, PageProps } from '../types';
 import { filterExpenses, newestFirst, sumAmounts, type RangeFilter } from '../utils/calculations';
-import { formatPeso } from '../utils/currency';
+import { formatPeso, plural } from '../utils/currency';
 import { addDays, addMonths, formatDate, formatMonth, formatRange, isValidISODate, monthRange, weekRange } from '../utils/dateUtils';
 
 type Mode = 'week' | 'month' | 'custom' | 'all';
@@ -53,7 +53,7 @@ export default function Expenses({ data, today, actions }: PageProps) {
       <header className="page-header">
         <div>
           <h1>Expenses</h1>
-          <p className="muted">Transport, Food and Personal Stuff, newest first.</p>
+          <p className="muted">Every expense, newest first. Filter by period and category.</p>
         </div>
         <div className="header-actions">
           <button type="button" className="btn btn-primary" onClick={() => setModal('new')}>
@@ -145,7 +145,7 @@ export default function Expenses({ data, today, actions }: PageProps) {
       <div className="cards cards-3">
         <SummaryCard label="Weekly Total" value={formatPeso(weekTotal)} hint={`${formatRange(week)}${categoryNote}`} />
         <SummaryCard label="Monthly Total" value={formatPeso(monthTotal)} hint={`${formatMonth(month.from)}${categoryNote}`} />
-        <SummaryCard label="Shown Below" value={formatPeso(sumAmounts(shown))} hint={`${shown.length} expense(s)`} />
+        <SummaryCard label="Shown Below" value={formatPeso(sumAmounts(shown))} hint={plural(shown.length, 'expense')} />
       </div>
 
       <section className="card">

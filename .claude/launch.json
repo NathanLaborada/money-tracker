@@ -3,6 +3,8 @@
   "configurations": [
     { "name": "money-tracker", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
     { "name": "money-tracker-mobile", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:mobile"], "port": 5174 },
+    { "name": "demo-laptop", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5190", "--strictPort"], "port": 5190 },
+    { "name": "demo-phone", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--config", "vite.mobile.config.ts", "--port", "5191", "--strictPort"], "port": 5191 },
     { "name": "money-tracker-web-build", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "preview", "--config", "vite.mobile.config.ts", "--port", "4174", "--strictPort"], "port": 4174 }
   ]
 }

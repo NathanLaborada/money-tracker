@@ -27,6 +27,9 @@ export function centavosToInput(centavos: number): string {
   return (centavos / 100).toFixed(2);
 }
 
+/** plural(1, 'expense') → "1 expense", plural(3, 'expense') → "3 expenses" */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
 }

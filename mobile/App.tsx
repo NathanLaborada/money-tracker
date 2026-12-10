@@ -13,7 +13,7 @@ import { useToday } from '../src/useToday';
 import {
   carryOver, dailyPace, dailyTotals, dashboardSummary, filterByRange, filterExpenses, newestFirst, recentActivity, sumAmounts, totalInRange,
 } from '../src/utils/calculations';
-import { formatPeso } from '../src/utils/currency';
+import { formatPeso, plural } from '../src/utils/currency';
 import { addDays, addMonths, formatDate, formatMonth, formatRange, monthRange, weekRange } from '../src/utils/dateUtils';
 import { categoryNameError, newId } from '../src/utils/storage';
 import { applyFont, applyTheme, FONTS, savePrefs, saveData, saveTheme, shareBackup, THEMES, type Prefs, type ThemeId } from './store';
@@ -398,7 +398,8 @@ function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAl
           <div key={i} className={`day${i === todayIndex ? ' today' : ''}`}>
             <div className="pair">
               <span className="b last" style={{ height: `${(lastWeek[i] / topDay) * 100}%` }} />
-              <span className="b now" style={{ height: `${(thisWeek[i] / topDay) * 100}%` }} />
+              {/* No bar for days that haven't happened yet. */}
+              {i <= todayIndex && <span className="b now" style={{ height: `${(thisWeek[i] / topDay) * 100}%` }} />}
             </div>
             <span className="mono">{letter}</span>
           </div>
@@ -508,7 +509,7 @@ function Spending({ data, today, editExpense }: ScreenProps) {
       </div>
 
       <div className="total">
-        <span className="mono">{shown.length} expense(s)</span>
+        <span className="mono">{plural(shown.length, 'expense')}</span>
         <span className="total-amount">{formatPeso(sumAmounts(shown))}</span>
       </div>
 

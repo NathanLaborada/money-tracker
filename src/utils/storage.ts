@@ -122,13 +122,18 @@ export function validateData(raw: unknown): ValidationResult | null {
   }
   const expenses = clean(raw.expenses, toExpense);
   const subscriptions = clean(raw.subscriptions, toSubscription); // absent in older data/backups → []
+  const categorised = [...expenses, ...subscriptions];
+  const categories = mergeCategories(raw.categories, categorised.map((r) => r.category));
+  // The list is case-insensitive, so give each record the list's spelling ("food" → "Food"); otherwise filters,
+  // breakdowns and the "category in use" check, which compare exactly, would miss it.
+  for (const r of categorised) r.category = categories.find((c) => c.toLowerCase() === r.category.toLowerCase())!;
   return {
     data: {
       allowances: clean(raw.allowances, toAllowance),
       expenses,
       investments: clean(raw.investments, toInvestment),
       subscriptions,
-      categories: mergeCategories(raw.categories, [...expenses, ...subscriptions].map((r) => r.category)),
+      categories,
     },
     skipped,
   };

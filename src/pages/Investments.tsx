@@ -6,7 +6,7 @@ import Modal from '../components/Modal';
 import SummaryCard from '../components/SummaryCard';
 import type { Investment, PageProps } from '../types';
 import { investmentBreakdown, newestFirst, sumAmounts } from '../utils/calculations';
-import { formatPercent, formatPeso } from '../utils/currency';
+import { formatPercent, formatPeso, plural } from '../utils/currency';
 import { formatDate } from '../utils/dateUtils';
 
 export default function Investments({ data, today, actions }: PageProps) {
@@ -48,7 +48,7 @@ export default function Investments({ data, today, actions }: PageProps) {
         <SummaryCard
           label="Recorded Investments"
           value={String(data.investments.length)}
-          hint={`${slices.length} distinct investment name(s)`}
+          hint={plural(slices.length, 'distinct name')}
         />
         <SummaryCard
           label="Largest Investment"

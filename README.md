@@ -24,7 +24,9 @@ I wanted to see how much of my weekly allowance is left without handing my spend
 - Deletes happen right away with an **Undo** button instead of an "Are you sure?" dialog
 - Six colour themes (Settings → colours): Melon (the original red), Greyscale, White, Dark, Cash (green) and Ube (purple)
 - Your own categories (Settings → categories). Categories still in use can't be removed
-- Settings → preferences: carry unused allowance over to the next week, an allowance card on Home, swipe left/right between tabs, and a font choice (Geist, System, Serif, Mono)
+- **Profiles** (Settings → profiles): separate wallets such as Main and GCash, each with its own records, categories and balance, all stored on the phone. Switch with one tap; a profile other than Main can be deleted (with Undo). Backups export and import the open profile
+- **Carry-over**, per profile: off, or leftover allowance (and overspending) from the last 2 weeks, month, year or all time. All time turns Home into a running balance, handy for a GCash profile
+- Settings → preferences: an allowance card on Home, swipe left/right between tabs, and a font choice (Geist, System, Serif, Mono)
 - Spending list with search, filtered by week, month or all time, and by category
 - Saved on the phone. **Settings → Export backup** sends a JSON file through the Android share sheet (Drive, Files, email…). Import brings one back
 - Works offline: fonts and everything else are bundled into the APK. Light vibration on save and delete
@@ -117,7 +119,7 @@ Both apps share the same tested core in `src/utils/`:
 
 - **Money** is stored as whole centavos (₱12.50 → `1250`), so totals never have floating-point rounding errors.
 - **Dates** are local `YYYY-MM-DD` strings. Weeks run Monday to Sunday.
-- **Remaining this week** = allowance dated this week − expenses dated this week. Unused allowance does not carry over (on the phone you can turn carry-over on: leftover money, or overspending, from earlier weeks is then added), and investments are never subtracted.
+- **Remaining this week** = allowance dated this week − expenses dated this week. Unused allowance does not carry over (on the phone each profile can carry over leftover money, or overspending, from the last 2 weeks, month, year or all time; the window is widened to whole weeks), and investments are never subtracted.
 - **Loading and importing** validate every record and skip broken or duplicate ones instead of crashing.
 
 The phone app (`mobile/`) is the same React code wrapped by [Capacitor](https://capacitorjs.com/) into a native Android app. It reuses the laptop app's forms, validation and backup logic, and swaps browser localStorage for Android SharedPreferences (`@capacitor/preferences`), which the system doesn't clear the way it can clear WebView storage.

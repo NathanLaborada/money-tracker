@@ -2,7 +2,7 @@
 // with the laptop app in ../src; this file is just the mobile screens.
 import { App as Native } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type SetStateAction, type TouchEvent } from 'react';
 import AllowanceForm from '../src/components/AllowanceForm';
 import DataBackup from '../src/components/DataBackup';
 import ExpenseForm from '../src/components/ExpenseForm';
@@ -12,11 +12,15 @@ import { MAX_CATEGORY_LENGTH, type Allowance, type AppData, type Expense, type N
 import { useToday } from '../src/useToday';
 import {
   carryOver, dailyPace, dailyTotals, dashboardSummary, filterByRange, filterExpenses, newestFirst, recentActivity, sumAmounts, totalInRange,
+  type CarryPeriod,
 } from '../src/utils/calculations';
 import { formatPeso, plural } from '../src/utils/currency';
 import { addDays, addMonths, formatDate, formatMonth, formatRange, monthRange, weekRange } from '../src/utils/dateUtils';
 import { categoryNameError, newId } from '../src/utils/storage';
-import { applyFont, applyTheme, FONTS, savePrefs, saveData, saveTheme, shareBackup, THEMES, type Prefs, type ThemeId } from './store';
+import {
+  applyFont, applyTheme, CARRY_PERIODS, FONTS, loadData, MAIN, MAX_PROFILE_NAME, removeProfileData, savePrefs, saveData, saveProfiles, saveTheme,
+  shareBackup, THEMES, type Prefs, type Profile, type Profiles, type ThemeId,
+} from './store';
 
 type View = 'home' | 'spending' | 'allowance';
 const VIEWS: View[] = ['home', 'spending', 'allowance']; // tab order, also the swipe order
@@ -36,10 +40,19 @@ interface Props {
   boot: { data: AppData; warning: string | null };
   initialTheme: ThemeId;
   initialPrefs: Prefs;
+  initialProfiles: Profiles;
 }
 
-export default function App({ boot, initialTheme, initialPrefs }: Props) {
-  const [data, setData] = useState(boot.data);
+export default function App({ boot, initialTheme, initialPrefs, initialProfiles }: Props) {
+  // The data and the profile it belongs to change together, so a save can never land in the wrong profile.
+  const [wallet, setWallet] = useState({ id: initialProfiles.active, data: boot.data });
+  const data = wallet.data;
+  const setData = useCallback(
+    (next: SetStateAction<AppData>) => setWallet((w) => ({ ...w, data: typeof next === 'function' ? next(w.data) : next })),
+    [],
+  );
+  const [profiles, setProfiles] = useState(initialProfiles);
+  const profile = profiles.list.find((p) => p.id === wallet.id) ?? profiles.list[0];
   const [view, setView] = useState<View>('home');
   const [slide, setSlide] = useState<Slide>(null);
   const [prefs, setPrefs] = useState(initialPrefs);
@@ -115,8 +128,52 @@ export default function App({ boot, initialTheme, initialPrefs }: Props) {
 
   // Auto-save after every change.
   useEffect(() => {
-    saveData(data).then((ok) => ok || notify('error', 'Could not save to phone storage. Your latest change may be lost.'));
-  }, [data, notify]);
+    saveData(wallet.data, wallet.id).then((ok) => ok || notify('error', 'Could not save to phone storage. Your latest change may be lost.'));
+  }, [wallet, notify]);
+
+  function updateProfiles(next: Profiles) {
+    setProfiles(next);
+    saveProfiles(next);
+  }
+
+  /** Loads another profile's data. Settings closes first so the toast is visible. */
+  async function switchProfile(id: string, list = profiles.list) {
+    const boot = id === wallet.id ? { data, warning: null } : await loadData(id);
+    setWallet({ id, data: boot.data });
+    updateProfiles({ active: id, list });
+    setSheet(null);
+    buzz();
+    notify(boot.warning ? 'error' : 'success', boot.warning ?? `Switched to ${list.find((p) => p.id === id)!.name}.`);
+  }
+
+  function addProfile(name: string) {
+    const p: Profile = { id: newId(), name, carry: 'off' };
+    switchProfile(p.id, [...profiles.list, p]); // nothing saved under the new id yet, so it starts empty
+  }
+
+  const setCarry = (carry: CarryPeriod) => (buzz(), updateProfiles({ ...profiles, list: profiles.list.map((p) => (p.id === profile.id ? { ...p, carry } : p)) }));
+
+  /** Deletes the open profile (never Main) and goes back to Main, with Undo instead of an "Are you sure?". */
+  async function deleteProfile() {
+    const gone = profile;
+    const snapshot = data;
+    const index = profiles.list.indexOf(gone);
+    await switchProfile(MAIN, profiles.list.filter((p) => p.id !== gone.id));
+    await removeProfileData(gone.id);
+    notify('success', `Deleted profile “${gone.name}”.`, {
+      label: 'Undo',
+      run: () => {
+        saveData(snapshot, gone.id);
+        setProfiles((ps) => {
+          const list = [...ps.list];
+          list.splice(index, 0, gone);
+          const next = { ...ps, list };
+          saveProfiles(next);
+          return next;
+        });
+      },
+    });
+  }
 
   // Android back button: close the sheet, then go Home, then leave the app.
   const nav = useRef({ sheet, view });
@@ -165,7 +222,7 @@ export default function App({ boot, initialTheme, initialPrefs }: Props) {
 
   const editExpense = (e: Expense) => setSheet({ kind: 'expense', record: e });
   const editAllowance = (a: Allowance) => setSheet({ kind: 'allowance', record: a });
-  const screen = { data, today, editExpense, editAllowance, lastAllowance, repeatAllowance, prefs, go };
+  const screen = { data, today, editExpense, editAllowance, lastAllowance, repeatAllowance, prefs, carry: profile.carry, go };
 
   return (
     <div className="app">
@@ -173,6 +230,11 @@ export default function App({ boot, initialTheme, initialPrefs }: Props) {
         <span className="wordmark" aria-label="monii">
           monii
         </span>
+        {profiles.list.length > 1 && (
+          <button type="button" className="mono link profile-name" onClick={() => setSheet({ kind: 'settings' })} aria-label={`Profile: ${profile.name}. Open settings to switch.`}>
+            {profile.name}
+          </button>
+        )}
         <button type="button" className="mono link" onClick={() => setSheet({ kind: 'settings' })}>
           settings ↗
         </button>
@@ -278,11 +340,12 @@ export default function App({ boot, initialTheme, initialPrefs }: Props) {
 
       {sheet?.kind === 'settings' && (
         <Modal title="Settings" onClose={() => setSheet(null)}>
+          <ProfilePicker profiles={profiles.list} active={profile} onSwitch={switchProfile} onAdd={addProfile} onCarry={setCarry} onDelete={deleteProfile} />
           <Preferences prefs={prefs} onChange={setPref} />
           <ThemePicker value={theme} onChange={pickTheme} />
           <Categories data={data} onChange={(categories) => setData((d) => ({ ...d, categories }))} />
           <section className="settings-section">
-            <h3 className="mono">backup</h3>
+            <h3 className="mono">backup · {profile.name.toLowerCase()}</h3>
             <DataBackup
               data={data}
               onReplace={(d) => {
@@ -318,14 +381,15 @@ interface ScreenProps {
   lastAllowance?: Allowance;
   repeatAllowance: () => void;
   prefs: Prefs;
+  carry: CarryPeriod;
   go: (view: View) => void;
 }
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAllowance, prefs, go }: ScreenProps) {
+function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAllowance, prefs, carry: period, go }: ScreenProps) {
   const s = dashboardSummary(data, today);
-  const carry = prefs.carryOver ? carryOver(data, today) : 0;
+  const carry = carryOver(data, today, period);
   const remaining = s.remaining + carry;
   const over = remaining < 0;
   const pace = dailyPace(remaining, today);
@@ -382,7 +446,7 @@ function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAl
           <span className="panel-amount">{formatPeso(s.weekAllowance)}</span>
           <span className="mono panel-meta">
             {formatMonth(today).split(' ')[0].toLowerCase()} {formatPeso(totalInRange(data.allowances, s.month))}
-            {prefs.carryOver && ` · carried ${formatPeso(carry)}`}
+            {period !== 'off' && ` · carried ${formatPeso(carry)}`}
             {lastAllowance && ` · last ${formatPeso(lastAllowance.amount)} on ${formatDate(lastAllowance.date)}`}
           </span>
         </button>
@@ -442,7 +506,9 @@ function Home({ data, today, editExpense, editAllowance, lastAllowance, repeatAl
       </List>
       <p className="footnote mono">
         Weeks run Monday–Sunday.{' '}
-        {prefs.carryOver ? 'Unused allowance carries over to the next week, and so does overspending.' : 'Unused allowance does not carry over.'}
+        {period === 'off'
+          ? 'Unused allowance does not carry over.'
+          : `Unused allowance (and overspending) from ${CARRY_PERIODS.find((c) => c.id === period)!.span} carries into this week.`}
       </p>
     </>
   );
@@ -547,8 +613,7 @@ function AllowanceList({ data, today, editAllowance, lastAllowance, repeatAllowa
 
 // ---- Settings: preferences ---------------------------------------------------------
 
-const TOGGLES: { key: 'carryOver' | 'allowanceCard' | 'swipe'; label: string; hint: string }[] = [
-  { key: 'carryOver', label: 'Carry over allowance', hint: 'Leftover money (or overspending) rolls into next week.' },
+const TOGGLES: { key: 'allowanceCard' | 'swipe'; label: string; hint: string }[] = [
   { key: 'allowanceCard', label: 'Allowance card on Home', hint: 'This week, this month and your last allowance.' },
   { key: 'swipe', label: 'Swipe between tabs', hint: 'Swipe left for Spending, right to go back.' },
 ];
@@ -581,6 +646,87 @@ function Preferences({ prefs, onChange }: { prefs: Prefs; onChange: <K extends k
             </label>
           ))}
         </div>
+      </fieldset>
+    </>
+  );
+}
+
+// ---- Settings: profiles -------------------------------------------------------------
+
+interface ProfilePickerProps {
+  profiles: Profile[];
+  active: Profile;
+  onSwitch: (id: string) => void;
+  onAdd: (name: string) => void;
+  onCarry: (carry: CarryPeriod) => void;
+  onDelete: () => void;
+}
+
+function ProfilePicker({ profiles, active, onSwitch, onAdd, onCarry, onDelete }: ProfilePickerProps) {
+  const [name, setName] = useState('');
+  const [message, setMessage] = useState('');
+
+  function add(e: FormEvent) {
+    e.preventDefault();
+    const n = name.trim();
+    const error = !n
+      ? 'Type a profile name, like GCash.'
+      : n.length > MAX_PROFILE_NAME
+        ? `Keep it under ${MAX_PROFILE_NAME + 1} characters.`
+        : profiles.some((p) => p.name.toLowerCase() === n.toLowerCase())
+          ? 'That profile already exists.'
+          : null;
+    setMessage(error ?? '');
+    if (!error) onAdd(n);
+  }
+
+  return (
+    <>
+      <fieldset className="settings-section">
+        <legend className="mono">profiles</legend>
+        <div className="chips">
+          {profiles.map((p) => (
+            <label key={p.id} className="chip">
+              <input type="radio" name="profile" checked={p.id === active.id} onChange={() => onSwitch(p.id)} />
+              <span>{p.name}</span>
+            </label>
+          ))}
+        </div>
+        <p className="mono footnote">Each profile keeps its own money, records and categories, only on this phone.</p>
+        <form className="cat-add" onSubmit={add} noValidate>
+          <input
+            aria-label="New profile name"
+            placeholder="New profile, e.g. GCash"
+            maxLength={MAX_PROFILE_NAME}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary">
+            Add
+          </button>
+        </form>
+        {message && (
+          <p className="field-error" role="alert">
+            {message}
+          </p>
+        )}
+      </fieldset>
+      <fieldset className="settings-section">
+        <legend className="mono">carry over · {active.name.toLowerCase()}</legend>
+        <div className="chips">
+          {CARRY_PERIODS.map((c) => (
+            <label key={c.id} className="chip">
+              <input type="radio" name="carry" checked={active.carry === c.id} onChange={() => onCarry(c.id)} />
+              <span>{c.label}</span>
+            </label>
+          ))}
+        </div>
+        <p className="mono footnote">How far back leftover allowance (or overspending) rolls into this week. All time shows the whole balance.</p>
+        {active.id !== MAIN && (
+          <button type="button" className="btn btn-danger wide" onClick={onDelete}>
+            Delete profile “{active.name}”
+          </button>
+        )}
       </fieldset>
     </>
   );

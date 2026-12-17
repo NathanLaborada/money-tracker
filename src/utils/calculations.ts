@@ -56,9 +56,16 @@ export function dashboardSummary(data: AppData, today: string): DashboardSummary
   };
 }
 
-/** Allowance left over from every week before the one containing `today`. Overspending carries too, as a negative. */
-export function carryOver(data: AppData, today: string): number {
-  const before = { to: addDays(weekRange(today).from, -1) };
+export type CarryPeriod = 'off' | '2w' | 'month' | 'year' | 'all';
+
+/** Allowance left over from weeks before the one containing `today`. Overspending carries too, as a negative.
+ *  `period` sets how far back: the 2 weeks / month / year before this week (widened to whole Monday–Sunday weeks,
+ *  so a week's allowance and its spending are never split), every earlier week, or nothing. */
+export function carryOver(data: AppData, today: string, period: CarryPeriod = 'all'): number {
+  if (period === 'off') return 0;
+  const start = weekRange(today).from;
+  const back = { '2w': addDays(start, -14), month: addMonthsClamped(start, -1), year: addMonthsClamped(start, -12), all: undefined }[period];
+  const before = { from: back && weekRange(back).from, to: addDays(start, -1) };
   return totalInRange(data.allowances, before) - totalInRange(data.expenses, before);
 }
 

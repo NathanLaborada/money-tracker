@@ -143,6 +143,7 @@ main { display: flex; flex-direction: column; gap: 18px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .wordmark { font-family: var(--display); font-size: 2.1rem; line-height: 1; letter-spacing: -0.01em; }
 .link { background: none; border: 0; padding: 10px 0 10px 10px; color: var(--ink); }
+.profile-name { margin-left: auto; margin-right: 14px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- Hero ---- */
 .hero {

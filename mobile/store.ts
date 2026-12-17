@@ -6,15 +6,19 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { Share } from '@capacitor/share';
 import type { AppData } from '../src/types';
+import type { CarryPeriod } from '../src/utils/calculations';
 import { todayISO } from '../src/utils/dateUtils';
 import { emptyData, exportBackup, validateData } from '../src/utils/storage';
 
 const KEY = 'money-tracker-data-v1';
+/** Main keeps the original key, so existing installs and laptop-style backups are untouched. */
+const dataKey = (profile: string) => (profile === MAIN ? KEY : `${KEY}-profile-${profile}`);
 
-export async function loadData(): Promise<{ data: AppData; warning: string | null }> {
+export async function loadData(profile: string): Promise<{ data: AppData; warning: string | null }> {
+  const key = dataKey(profile);
   let raw: string | null;
   try {
-    raw = (await Preferences.get({ key: KEY })).value;
+    raw = (await Preferences.get({ key })).value;
   } catch {
     return { data: emptyData(), warning: 'Phone storage is unavailable, so changes will not be saved.' };
   }
@@ -28,7 +32,7 @@ export async function loadData(): Promise<{ data: AppData; warning: string | nul
   }
   if (!result || result.skipped > 0) {
     // Keep the original so nothing is silently lost.
-    await Preferences.set({ key: `${KEY}-unreadable-${Date.now()}`, value: raw }).catch(() => {});
+    await Preferences.set({ key: `${key}-unreadable-${Date.now()}`, value: raw }).catch(() => {});
     return result
       ? { data: result.data, warning: `${result.skipped} damaged record(s) were skipped. A copy of the original was kept.` }
       : { data: emptyData(), warning: 'Saved data could not be read, so the app started empty. A copy was kept.' };
@@ -36,14 +40,70 @@ export async function loadData(): Promise<{ data: AppData; warning: string | nul
   return { data: result.data, warning: null };
 }
 
-export async function saveData(data: AppData): Promise<boolean> {
+export async function saveData(data: AppData, profile: string): Promise<boolean> {
   try {
-    await Preferences.set({ key: KEY, value: JSON.stringify(data) });
+    await Preferences.set({ key: dataKey(profile), value: JSON.stringify(data) });
     return true;
   } catch {
     return false;
   }
 }
+
+// ---- Profiles ------------------------------------------------------------------------
+// Separate wallets (Main, GCash, …), each with its own AppData under its own key. The list is
+// stored apart from AppData, so a backup is always one profile's data in the laptop-compatible shape.
+
+export const MAIN = 'main';
+export const MAX_PROFILE_NAME = 24;
+
+export const CARRY_PERIODS: { id: CarryPeriod; label: string; span: string }[] = [
+  { id: 'off', label: 'Off', span: '' },
+  { id: '2w', label: '2 weeks', span: 'the last 2 weeks' },
+  { id: 'month', label: 'Month', span: 'the last month' },
+  { id: 'year', label: 'Year', span: 'the last year' },
+  { id: 'all', label: 'All time', span: 'every earlier week' },
+];
+
+export interface Profile {
+  id: string;
+  name: string;
+  carry: CarryPeriod; // per profile: a GCash wallet wants its all-time balance, an allowance maybe not
+}
+export interface Profiles {
+  active: string;
+  list: Profile[];
+}
+
+const PROFILES_KEY = 'monii-profiles';
+const isCarry = (v: unknown): v is CarryPeriod => CARRY_PERIODS.some((c) => c.id === v);
+
+export async function loadProfiles(): Promise<Profiles> {
+  const get = async (key: string) => {
+    try {
+      return JSON.parse((await Preferences.get({ key })).value ?? 'null');
+    } catch {
+      return null; // unreadable: fall back below
+    }
+  };
+  const saved = await get(PROFILES_KEY);
+  const list: Profile[] = [];
+  for (const p of Array.isArray(saved?.list) ? saved.list : []) {
+    const name = typeof p?.name === 'string' ? p.name.trim().slice(0, MAX_PROFILE_NAME) : '';
+    if (typeof p?.id === 'string' && p.id && name && !list.some((x) => x.id === p.id)) {
+      list.push({ id: p.id, name, carry: isCarry(p.carry) ? p.carry : 'off' });
+    }
+  }
+  if (!list.some((p) => p.id === MAIN)) {
+    // First run after this update: the old on/off carry-over preference becomes Main's period.
+    const legacy = (await get(PREFS_KEY))?.carryOver === true;
+    list.unshift({ id: MAIN, name: 'Main', carry: legacy ? 'all' : 'off' });
+  }
+  return { active: list.some((p) => p.id === saved?.active) ? saved.active : MAIN, list };
+}
+
+export const saveProfiles = (p: Profiles) => Preferences.set({ key: PROFILES_KEY, value: JSON.stringify(p) }).catch(() => {});
+
+export const removeProfileData = (profile: string) => Preferences.remove({ key: dataKey(profile) }).catch(() => {});
 
 /** Phone: writes the backup to the app cache and opens the share sheet (Drive, Files, Gmail…).
  *  Browser: the share sheet where supported (iPhone home-screen app), otherwise a download. */
@@ -100,12 +160,11 @@ export const FONTS = [
 export type FontId = (typeof FONTS)[number]['id'];
 
 export interface Prefs {
-  carryOver: boolean; // unused allowance rolls into the next week
   allowanceCard: boolean; // allowance panel on Home
   swipe: boolean; // swipe left/right to change tabs
   font: FontId;
 }
-export const DEFAULT_PREFS: Prefs = { carryOver: false, allowanceCard: false, swipe: true, font: 'geist' };
+export const DEFAULT_PREFS: Prefs = { allowanceCard: false, swipe: true, font: 'geist' };
 
 const PREFS_KEY = 'monii-prefs';
 
@@ -117,9 +176,8 @@ export async function loadPrefs(): Promise<Prefs> {
   } catch {
     // Unreadable prefs: fall back to defaults.
   }
-  const flag = (k: 'carryOver' | 'allowanceCard' | 'swipe') => (typeof saved[k] === 'boolean' ? (saved[k] as boolean) : DEFAULT_PREFS[k]);
+  const flag = (k: 'allowanceCard' | 'swipe') => (typeof saved[k] === 'boolean' ? (saved[k] as boolean) : DEFAULT_PREFS[k]);
   return {
-    carryOver: flag('carryOver'),
     allowanceCard: flag('allowanceCard'),
     swipe: flag('swipe'),
     font: FONTS.some((f) => f.id === saved.font) ? (saved.font as FontId) : DEFAULT_PREFS.font,

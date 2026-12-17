@@ -99,6 +99,19 @@ describe('dashboard summary', () => {
     expect(carryOver(d, today)).toBe(70000); // this week's records are not carried
     expect(carryOver({ ...d, expenses: [expense(130000, '2026-10-06')] }, today)).toBe(-30000);
   });
+  it('limits carry-over to the chosen period, in whole weeks', () => {
+    // today is Tue 2026-10-13, so this week starts Mon 2026-10-12.
+    const d = {
+      ...data,
+      allowances: [allowance(1000, '2026-10-05'), allowance(2000, '2026-09-28'), allowance(4000, '2026-09-06'), allowance(8000, '2025-10-06'), allowance(16000, '2025-10-05')],
+      expenses: [expense(500, '2026-10-12')], // this week: never carried
+    };
+    expect(carryOver(d, today, 'off')).toBe(0);
+    expect(carryOver(d, today, '2w')).toBe(1000 + 2000); // weeks starting Sep 28 and Oct 5
+    expect(carryOver(d, today, 'month')).toBe(1000 + 2000); // back to the week of Sat Sep 12 (Mon Sep 7), so Sun Sep 6 is out
+    expect(carryOver(d, today, 'year')).toBe(1000 + 2000 + 4000 + 8000); // back to the week of 2025-10-12 (Mon Oct 6)
+    expect(carryOver(d, today, 'all')).toBe(31000);
+  });
   it('empty data gives zeros', () => {
     const empty = dashboardSummary({ allowances: [], expenses: [], investments: [], subscriptions: [], categories: [] }, today);
     expect(empty).toMatchObject({ weekAllowance: 0, weekExpenses: 0, remaining: 0, monthExpenses: 0, totalInvested: 0 });
